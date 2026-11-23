@@ -1,0 +1,82 @@
+"""Toplu puanlama: birçok sayfayı (görüntü/PDF sayfası) işler, her biri için durum üretir.
+
+Komut satırı (main.py) ve web arayüzü (webapp/) aynı fonksiyonu kullanır, böylece iki
+arayüz her zaman aynı sonucu verir.
+"""
+from dataclasses import dataclass, field
+from typing import Iterable, Optional
+
+import numpy as np
+
+from .documents import Page
+from .grader import AnswerKey, GradeResult, grade
+from .reader import ReadResult, ReaderParams, read_form
+from .validator import ValidationResult, validate_form
+from .visualize import draw_overlay
+
+STATUS_OK = "ok"
+STATUS_NOT_FORM = "not_form"      # optik form değil (validator reddetti)
+STATUS_ERROR = "error"            # dosya okunamadı vb.
+
+
+@dataclass
+class SheetResult:
+    name: str
+    status: str
+    message: str = ""
+    validation: Optional[ValidationResult] = None
+    read: Optional[ReadResult] = None
+    result: Optional[GradeResult] = None
+    overlay: Optional[np.ndarray] = field(default=None, repr=False)
+    warnings: list = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return self.status == STATUS_OK
+
+    def answers_string(self, n: int) -> str:
+        """Boş='-', çift işaret='*'."""
+        if self.read is None:
+            return ""
+        return "".join(a if a else "-" for a in self.read.answers[:n])
+
+
+def process_page(page: Page, key: AnswerKey, params: Optional[ReaderParams] = None, detector=None) -> SheetResult:
+    if page.image is None:
+        return SheetResult(page.name, STATUS_ERROR, page.error or "Dosya okunamadı.")
+    v = validate_form(page.image, detector)
+    if not v.is_form:
+        return SheetResult(page.name, STATUS_NOT_FORM, v.message, validation=v, warnings=list(v.warnings))
+    read = read_form(v.aligned.warped, params)
+    res = grade(read, key)
+    overlay = draw_overlay(v.aligned.warped, read, key, res)
+    warnings = list(v.warnings)
+    if "?" in read.student_id:
+        bad = [i + 1 for i, c in enumerate(read.student_id) if c == "?"]
+        warnings.append(f"Öğrenci numarasının {bad}. hane(ler)i okunamadı (boş ya da çift işaret).")
+    elif read.uncertain_id:
+        warnings.append("Öğrenci numarasında soluk/şüpheli işaret var, kontrol edin.")
+    unc = [q + 1 for q in read.uncertain if q < key.n]
+    if unc:
+        warnings.append(f"Şüpheli okunan soru(lar): {unc}. Görsel üzerinde mor çerçeveyle gösterildi.")
+    return SheetResult(page.name, STATUS_OK, "Puanlandı", v, read, res, overlay, warnings)
+
+
+def process_pages(pages: Iterable[Page], key: AnswerKey, params: Optional[ReaderParams] = None,
+                  detector=None) -> list:
+    sheets = [process_page(p, key, params, detector) for p in pages]
+    _flag_duplicate_ids(sheets)
+    return sheets
+
+
+def _flag_duplicate_ids(sheets: list) -> None:
+    seen = {}
+    for s in sheets:
+        if s.ok and "?" not in s.result.student_id:
+            seen.setdefault(s.result.student_id, []).append(s)
+    for sid, group in seen.items():
+        if len(group) > 1:
+            names = ", ".join(g.name for g in group)
+            for g in group:
+                g.warnings.append(f"Aynı öğrenci numarası ({sid}) birden fazla kâğıtta var: {names}")
+

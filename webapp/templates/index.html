@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>Optik formları yükleyin, notlar hazır olsun</h1>
+  <p>Cevap anahtarını girin, öğrencilerin optik formlarını fotoğraf, tarama (PDF) ya da ZIP olarak yükleyin.
+     Sistem her formu düzleştirir, işaretleri okur, puanlar ve sınıf istatistiklerini çıkarır.
+     Optik form olmayan bir görsel yüklerseniz uyarılırsınız.</p>
+</section>
+
+<form id="gradeForm" method="post" action="{{ url_for('grade_route') }}" enctype="multipart/form-data">
+  <div class="grid2">
+    <section class="card">
+      <h2><span class="step">1</span> Cevap anahtarı</h2>
+      <label class="field">Sınav adı
+        <input type="text" name="exam_name" placeholder="ör. 10-A Matematik 1. Yazılı" maxlength="120">
+      </label>
+
+      <div class="tabs" role="tablist">
+        <label><input type="radio" name="key_mode" value="text" checked> Elle yaz</label>
+        <label><input type="radio" name="key_mode" value="sheet"> Anahtar formu yükle</label>
+        <label><input type="radio" name="key_mode" value="json"> JSON dosyası</label>
+      </div>
+
+      <div class="tabpane" data-mode="text">
+        <textarea name="key_text" rows="3" placeholder="ABCDEABCDE...  veya  1-A 2-B 3-C ...">ABCDEABCDEBCDEACDEABEDCBAEDCBADCBAEBCDAE</textarea>
+        <p class="hint">A–E harfleri. İptal edilen soru için <b>X</b> yazın (herkese doğru sayılır). <span id="keyCount"></span></p>
+      </div>
+      <div class="tabpane" data-mode="sheet" hidden>
+        <input type="file" name="key_file" accept="image/*,.pdf">
+        <p class="hint">Doğru cevapları boş forma işaretleyip fotoğrafını çekin. Son işaretli soruya kadar olan sorular kullanılır.</p>
+      </div>
+      <div class="tabpane" data-mode="json" hidden>
+        <input type="file" name="key_json" accept=".json,application/json">
+        <p class="hint"><code>data/answer_key.json</code> biçiminde dosya.</p>
+      </div>
+
+      <details class="more">
+        <summary>Puanlama ayarları</summary>
+        <div class="grid3">
+          <label class="field">Yanlış cezası
+            <select name="wrong_penalty">
+              <option value="0">Yok</option>
+              <option value="0.25">4 yanlış 1 doğru</option>
+              <option value="0.3333">3 yanlış 1 doğru</option>
+            </select>
+          </label>
+          <label class="field">Soru başı puan
+            <input type="number" step="0.01" min="0" name="points_per_question" placeholder="otomatik (100 üzerinden)">
+          </label>
+          <label class="field">Geçme notu (%)
+            <input type="number" step="1" min="0" max="100" name="pass_threshold" value="50">
+          </label>
+          <label class="field">Soru sayısı
+            <input type="number" min="0" max="{{ NUM_QUESTIONS }}" name="n_questions" placeholder="anahtardan">
+          </label>
+          <label class="field">Koyuluk eşiği
+            <input type="number" min="50" max="250" name="dark_level" value="190">
+          </label>
+          <label class="field">İşaret oranı
+            <input type="number" step="0.05" min="0.05" max="0.95" name="mark_ratio" value="0.40">
+          </label>
+        </div>
+        <p class="hint">Soluk kalem işaretleri kaçıyorsa koyuluk eşiğini artırın, yarım doldurulmuş balonlar kaçıyorsa işaret oranını azaltın.</p>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2><span class="step">2</span> Öğrenci optik formları</h2>
+      <label class="drop" id="drop">
+        <input type="file" name="sheets" id="sheets" multiple accept="image/*,.pdf,.zip,{{ accept }}">
+        <span class="drop-icon" aria-hidden="true">⬆</span>
+        <span><b>Dosyaları sürükleyin</b> ya da tıklayıp seçin</span>
+        <span class="hint">JPG, PNG, TIFF, çok sayfalı PDF veya ZIP · telefondan kamerayla çekebilirsiniz</span>
+      </label>
+      <ul class="filelist" id="filelist"></ul>
+      <p class="hint" id="checkNote" hidden>Her dosya yüklenir yüklenmez denetlenir: <span class="badge ok">form</span> geçerli optik form,
+        <span class="badge bad">form değil</span> başka bir görsel.</p>
+    </section>
+  </div>
+  <div class="actions">
+    <button class="btn primary" type="submit" id="submitBtn">Puanla</button>
+    <a class="btn" href="{{ url_for('blank_pdf') }}">Yazdırılacak boş formu indir</a>
+  </div>
+</form>
+
+<div class="busy" id="busy" hidden><div class="spinner"></div><p>Formlar okunuyor ve puanlanıyor…</p></div>
+
+<section class="card how">
+  <h2>Nasıl çalışır?</h2>
+  <ol class="pipeline">
+    <li><b>Doğrulama</b> Görsel gerçekten bu sistemin optik formu mu? (köşe işaretçileri + 280 balonluk şablon)</li>
+    <li><b>Hizalama</b> Dört köşe kareden perspektif düzeltme, yön çubuğundan 0/90/180/270° çözümü</li>
+    <li><b>Işık düzeltme</b> Morfolojik kapama ile arka plan kestirimi, gölge giderme</li>
+    <li><b>Okuma</b> Her balonda koyu piksel oranı, boş / tek / çift işaret kararı, şüpheli işaret tespiti</li>
+    <li><b>Puanlama</b> Anahtar, yanlış cezası, iptal soru</li>
+    <li><b>Analiz</b> Ortalama, dağılım, soru güçlüğü, ayırt edicilik, çeldirici analizi, KR-20</li>
+  </ol>
+  {% if not detector_on %}<p class="hint">İsteğe bağlı YOLO modeli yüklü değil (<code>models/yolov8n.onnx</code>). Form doğrulama modelsiz de çalışır; model eklenirse form olmayan görsellerde ne görüldüğü de söylenir.</p>{% endif %}
+</section>
+{% endblock %}

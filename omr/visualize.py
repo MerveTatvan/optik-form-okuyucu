@@ -9,6 +9,7 @@ from .reader import ReadResult
 GREEN = (0, 160, 0)
 RED = (0, 0, 220)
 ORANGE = (0, 140, 255)
+PURPLE = (200, 0, 160)       # şüpheli okuma: öğretmen gözle kontrol etmeli
 
 
 def _ring(img, center, radius, color, thickness):
@@ -33,6 +34,13 @@ def draw_overlay(warped_gray: np.ndarray, read: ReadResult, key: AnswerKey, resu
         elif item.status == "multiple":
             for oi in read.marked[q]:
                 _ring(img, L.answer_bubble_center(q, oi), r, ORANGE, 3)
+
+    # Şüpheli (eşiğe yakın doluluk) sorular: satırın etrafına mor çerçeve
+    for q in getattr(read, "uncertain", []):
+        if q >= key.n:
+            continue
+        (x0, cy), (x1, _) = L.answer_bubble_center(q, 0), L.answer_bubble_center(q, len(L.OPTIONS) - 1)
+        cv2.rectangle(img, (x0 - 20, cy - 16), (x1 + 20, cy + 16), PURPLE, 2, cv2.LINE_AA)
 
     # Öğrenci numarası okunan balonlar
     for pos, ch in enumerate(read.student_id):

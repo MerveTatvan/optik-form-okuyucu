@@ -180,3 +180,18 @@ def make_demo_samples(key: str, out_dir, seed: int = 7) -> list:
         io.imwrite(path, photo)
         paths.append(path)
     return paths
+
+
+def blank_form_pdf(scale: int = 3) -> bytes:
+    """Boş formu tek sayfalık A4 PDF olarak döndürür (yazdırmada ölçek sorunu yaşanmaz).
+
+    PyMuPDF gerektirir.
+    """
+    import pymupdf as fitz
+    ok, png = cv2.imencode(".png", draw_blank_form(scale))
+    doc = fitz.open()
+    page = doc.new_page(width=595.276, height=841.89)        # A4, punto
+    page.insert_image(page.rect, stream=png.tobytes(), keep_proportion=True)
+    data = doc.tobytes(deflate=True)
+    doc.close()
+    return data

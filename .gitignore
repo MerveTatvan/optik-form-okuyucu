@@ -15,3 +15,9 @@ outputs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Web arayüzü verileri
+web_data/
+
+# İsteğe bağlı YOLO model dosyası
+models/*.onnx
