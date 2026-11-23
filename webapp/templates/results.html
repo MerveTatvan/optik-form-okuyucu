@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ key.exam_name }} · Sonuçlar{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <h1>{{ key.exam_name }}</h1>
+    <p class="muted">{{ key.n }} soru · soru başı {{ key.points_per_question|num }} puan · yanlış cezası {{ key.wrong_penalty|num(3) }} · geçme notu %{{ stats.pass_threshold|num }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn primary" href="{{ url_for('export', job_id=data.id, fmt='xlsx') }}">Excel indir</a>
+    <a class="btn" href="{{ url_for('export', job_id=data.id, fmt='csv') }}">CSV</a>
+    <a class="btn" href="{{ url_for('export', job_id=data.id, fmt='json') }}">JSON</a>
+  </div>
+</div>
+
+{% for w in data.key_warnings %}<div class="alert alert-warn">Cevap anahtarı: {{ w }}</div>{% endfor %}
+
+{% if n_rejected %}
+<div class="alert alert-err">
+  <b>{{ n_rejected }} dosya puanlanmadı.</b> Aşağıdakiler optik form olarak tanınmadı ya da okunamadı:
+  <ul>
+  {% for i, s, rec in rows if not s.ok %}
+    <li><b>{{ s.name }}</b>: {{ s.message }}{% if rec.validation and rec.validation.detections %} <span class="muted">(model: {% for d in rec.validation.detections %}{{ d.label }} {{ '%.0f'|format(d.score*100) }}%{% if not loop.last %}, {% endif %}{% endfor %})</span>{% endif %}</li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<section class="stats">
+  <div class="stat"><span>Puanlanan</span><b>{{ stats.n }}</b></div>
+  <div class="stat"><span>Ortalama</span><b>{{ stats.mean|num }}</b></div>
+  <div class="stat"><span>Medyan</span><b>{{ stats.median|num }}</b></div>
+  <div class="stat"><span>Std. sapma</span><b>{{ stats.std|num }}</b></div>
+  <div class="stat"><span>En yüksek / düşük</span><b>{{ stats.max|num }} / {{ stats.min|num }}</b></div>
+  <div class="stat"><span>Geçen</span><b>{{ stats.n_pass }} / {{ stats.n }}</b></div>
+  <div class="stat" title="Testin iç tutarlılığı (0-1). 0,70 ve üstü iyi kabul edilir; en az ~10 öğrenci ile anlamlıdır."><span>KR-20 güvenirlik</span><b>{{ stats.kr20|num(2) }}</b></div>
+</section>
+
+{% if stats.n %}
+<section class="card">
+  <h2>Not dağılımı</h2>
+  {% set maxc = (stats.histogram|map(attribute=1)|max) or 1 %}
+  <div class="hist">
+    {% for label, c in stats.histogram %}
+      <div class="bar" title="%{{ label }}: {{ c }} öğrenci">
+        <div class="bar-val">{{ c if c else '' }}</div>
+        <div class="bar-fill {{ 'fail' if loop.index0 * 10 < stats.pass_threshold else '' }}" style="height: {{ (c / maxc * 100)|round(1) }}%"></div>
+        <div class="bar-label">{{ label }}</div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Öğrenciler</h2>
+  <div class="tablewrap">
+  <table class="sortable">
+    <thead><tr><th>#</th><th>Dosya</th><th>Öğrenci No</th><th class="n">Doğru</th><th class="n">Yanlış</th><th class="n">Boş</th><th class="n">Çift</th><th class="n">Puan</th><th>Durum</th></tr></thead>
+    <tbody>
+    {% for i, s, rec in rows %}
+      <tr class="{{ '' if s.ok else 'row-bad' }}">
+        <td>{{ i + 1 }}</td>
+        <td><a href="{{ url_for('sheet', job_id=data.id, idx=i) }}">{{ s.name }}</a></td>
+        {% if s.ok %}
+          <td class="mono">{{ s.result.student_id }}</td>
+          <td class="n">{{ s.result.n_correct }}</td><td class="n">{{ s.result.n_wrong }}</td>
+          <td class="n">{{ s.result.n_blank }}</td><td class="n">{{ s.result.n_multiple }}</td>
+          <td class="n"><b>{{ s.result.score|num }}</b></td>
+          <td>
+            {% if s.result.score / (s.result.max_score or 1) * 100 >= stats.pass_threshold %}<span class="badge ok">geçti</span>{% else %}<span class="badge bad">kaldı</span>{% endif %}
+            {% if rec.edited %}<span class="badge info">düzeltildi</span>{% endif %}
+            {% if s.warnings %}<span class="badge warn" title="{{ s.warnings|join(' | ') }}">{{ s.warnings|length }} uyarı</span>{% endif %}
+          </td>
+        {% else %}
+          <td colspan="6" class="muted">—</td>
+          <td><span class="badge bad">{{ 'form değil' if s.status == 'not_form' else 'hata' }}</span></td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+{% if stats.n %}
+<section class="card">
+  <h2>Soru analizi</h2>
+  <p class="hint"><b>Güçlük (p)</b>: soruyu doğru yapanların oranı. <b>Ayırt edicilik (D)</b>: en başarılı %27 ile en başarısız %27'nin doğru oranı farkı; 0,30 üstü iyi, 0,20 altı zayıf. Şık sütunlarında doğru cevap yeşil, en çok seçilen yanlış şık (güçlü çeldirici) turuncu.</p>
+  <div class="tablewrap">
+  <table class="qtable">
+    <thead><tr><th>Soru</th><th>Anahtar</th><th>Güçlük</th><th>Ayırt ed.</th><th>Yorum</th>{% for o in OPTIONS %}<th class="n">{{ o }}</th>{% endfor %}<th class="n">Boş</th><th class="n">Çift</th></tr></thead>
+    <tbody>
+    {% for q in stats.questions %}
+      {% set wrongs = [] %}{% for o in OPTIONS if o != q.key %}{% set _ = wrongs.append(q.choices[o]) %}{% endfor %}
+      {% set topwrong = wrongs|max if wrongs else 0 %}{% set topwrong = topwrong if topwrong >= 2 else -1 %}
+      <tr>
+        <td>{{ q.number }}</td><td class="mono">{{ q.key }}</td>
+        <td><div class="meter"><div style="width: {{ (q.p * 100)|round }}%"></div></div> {{ q.p|pct }}</td>
+        <td>{{ q.d|num(2) }}</td>
+        <td><span class="tag tag-{{ q.level }}">{{ q.note }}</span></td>
+        {% for o in OPTIONS %}<td class="n {{ 'cell-key' if o == q.key else ('cell-distractor' if q.choices[o] and q.choices[o] == topwrong else '') }}">{{ q.choices[o] }}</td>{% endfor %}
+        <td class="n">{{ q.choices['-'] }}</td><td class="n">{{ q.choices['*'] }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

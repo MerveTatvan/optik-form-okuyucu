@@ -1,6 +1,12 @@
 # Optik Form Okuyucu (OpenCV ile OMR)
 
-Telefonla çekilmiş ya da taranmış bir **optik formu** otomatik olarak düzleştiren (hizalayan), **işaretli şıkları tespit eden** ve **cevap anahtarına göre puanlayan** Python projesi. Sadece `opencv-python` ve `numpy` kullanır.
+Telefonla çekilmiş ya da taranmış bir **optik formu** otomatik olarak düzleştiren (hizalayan), **işaretli şıkları tespit eden** ve **cevap anahtarına göre puanlayan** Python projesi. Görüntü işleme çekirdeği yalnızca `opencv-python` ve `numpy` kullanır; **web arayüzü** (Flask), **PDF girişi** (PyMuPDF) ve **Excel raporu** (openpyxl) ile birlikte gelir.
+
+> **Sürüm 2.0:** Web arayüzü, optik form olmayan görsel tespiti, PDF/ZIP/TIFF girişi, cevap anahtarını formdan okuma, şüpheli işaret uyarısı, elle düzeltme, madde analizi (güçlük, ayırt edicilik, çeldirici, KR-20) ve Excel raporu eklendi. Ayrıntılı mimari rapor: [docs/TEKNIK_RAPOR.md](docs/TEKNIK_RAPOR.md).
+
+| Web: yükleme ve anında form denetimi | Web: sınıf sonuçları |
+|---|---|
+| ![web ana sayfa](docs/web_ana_sayfa.png) | ![web sonuçlar](docs/web_sonuclar.png) |
 
 OMR = *Optical Mark Recognition* (Optik İşaret Tanıma).
 
@@ -44,6 +50,12 @@ OMR = *Optical Mark Recognition* (Optik İşaret Tanıma).
 - Tek komutla klasördeki tüm kâğıtları puanlama, Excel'de açılabilir CSV
 - Kamerasız test için "sahte fotoğraf" üreticisi ve otomatik testler
 - Türkçe karakterli klasör yollarında çalışır
+- **Yeni (2.0):** Optik form olmayan görselleri tespit edip uyarır (selfie, ders notu, başka belge…), isteğe bağlı çevrimdışı YOLO ile görselde ne olduğunu söyler
+- **Yeni (2.0):** Web arayüzü: cevap anahtarı + optik formlar (JPG/PNG/TIFF/**PDF**/ZIP) yüklenir, notlar ve istatistikler çıkar
+- **Yeni (2.0):** Cevap anahtarı elle, JSON ile ya da **doldurulmuş anahtar formunun fotoğrafından** girilebilir
+- **Yeni (2.0):** Eşiğe yakın (yarım/silinmiş) işaretler "şüpheli" olarak mor çerçeveyle gösterilir; öğretmen web'den elle düzeltebilir
+- **Yeni (2.0):** Sınıf istatistikleri, not dağılımı, soru güçlüğü, ayırt edicilik, çeldirici analizi, KR-20; Excel (3 sayfa) / CSV / JSON çıktısı
+- **Yeni (2.0):** Aynı öğrenci numarasının iki kâğıtta görünmesi ve okunamayan numara hanesi uyarısı
 
 ---
 
@@ -60,6 +72,24 @@ source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.
 pip install -r requirements.txt
 
 python main.py demo
+```
+
+**Web arayüzü:**
+
+```bash
+python main.py web                 # tarayıcıda http://127.0.0.1:5000
+python main.py web --host 0.0.0.0  # aynı Wi-Fi'deki telefondan http://<bilgisayar-ip>:5000
+# veya Docker ile:  docker build -t optik-form . && docker run -p 5000:5000 optik-form
+```
+
+Web sayfasında: (1) cevap anahtarını yazın ya da anahtar formunun fotoğrafını yükleyin, (2) öğrenci formlarını sürükleyip bırakın. Her dosya seçildiği anda denetlenir ve optik form olmayanlar kırmızı **"form değil"** etiketiyle işaretlenir. **Puanla** düğmesinden sonra sınıf sonuçları, soru analizi ve her kâğıdın renkli kontrol görseli açılır; Excel/CSV/JSON indirilebilir.
+
+**Komut satırı** (yeni seçenekler):
+
+```bash
+python main.py grade sinif.pdf kagitlar/ --key anahtar_formu.jpg --xlsx --penalty 0.25
+python main.py validate foto.jpg            # görüntü optik form mu?
+python main.py generate-form --pdf --out forms/bos_form.pdf
 ```
 
 `demo` komutu örnek öğrenci fotoğrafları üretir (`samples/`), puanlar ve sonuçları `outputs/` klasörüne yazar. Beklenen çıktı:
@@ -80,7 +110,10 @@ VS Code'da `F5` ile hazır **Demo** yapılandırması çalışır. Testler için
 
 ```mermaid
 flowchart TD
-    A["Fotoğraf (telefon / tarayıcı)"] --> B["Adım 2-3: Köşe işaretçilerini bul"]
+    A0["Fotoğraf / PDF / ZIP"] --> A["Sayfalara ayır (documents.py)"]
+    A --> V{"Optik form mu? (validator.py)"}
+    V -- hayır --> W["Uyarı: form değil (+ isteğe bağlı YOLO içerik tespiti)"]
+    V -- evet --> B["Adım 2-3: Köşe işaretçilerini bul"]
     B --> C["Adım 4: Perspektif düzeltme (1000x1414)"]
     C --> D["Adım 5: Yön çöz (0/90/180/270)"]
     D --> E["Adım 6: Işık ve gölge düzeltme"]
@@ -101,7 +134,12 @@ Kod tarafında her kutunun karşılığı bir modüldür:
 | Balon okuma, öğrenci no | `omr/reader.py` |
 | Puanlama | `omr/grader.py` |
 | Renkli sonuç görseli | `omr/visualize.py` |
-| Uçtan uca akış | `omr/pipeline.py` |
+| Uçtan uca akış | `omr/pipeline.py`, `omr/batch.py` |
+| **Form doğrulama (yeni)** | `omr/validator.py`, `omr/detector.py` |
+| **PDF/ZIP/TIFF girişi (yeni)** | `omr/documents.py` |
+| **Anahtar kaynakları (yeni)** | `omr/keysource.py` |
+| **İstatistik ve dışa aktarma (yeni)** | `omr/analytics.py`, `omr/export.py` |
+| **Web arayüzü (yeni)** | `webapp/` |
 | Komut satırı | `main.py` |
 
 ---
@@ -384,7 +422,7 @@ Burada önemli nokta: **gerçek cevaplar bizde bilindiği için** programın oku
 pytest
 ```
 
-**30 testin 30'u geçer.** Testler `tests/test_pipeline.py` içindedir:
+**63 testin 63'ü geçer.** Orijinal 30 test `tests/test_pipeline.py`, yeni özelliklerin 33 testi `tests/test_features.py` içindedir (form olmayan 5 farklı görsel türü, PDF/ZIP/çok sayfalı TIFF, anahtar formu okuma, şüpheli işaret, istatistik, Excel ve web arayüzünün uçtan uca akışı). Orijinal testler:
 
 | Test | Ne yapar | Adet |
 |---|---|---|
@@ -462,8 +500,15 @@ python main.py grade kagitlar/ --key data/answer_key.json --debug
 
 ```
 optik-form-okuyucu/
-├── main.py                  # Komut satırı: generate-form | grade | demo
+├── main.py                  # Komut satırı: generate-form | grade | validate | demo | web
 ├── omr/
+│   ├── validator.py         # (yeni) Optik form mu? kalite + geometri + 280 balon şablon kontrolü
+│   ├── detector.py          # (yeni) İsteğe bağlı YOLO ONNX nesne tespiti (OpenCV DNN)
+│   ├── documents.py         # (yeni) Görüntü / PDF / ZIP / çok sayfalı TIFF -> sayfalar
+│   ├── keysource.py         # (yeni) Anahtar: metin, JSON veya doldurulmuş anahtar formu
+│   ├── batch.py             # (yeni) Toplu puanlama, uyarılar, mükerrer öğrenci no
+│   ├── analytics.py         # (yeni) Sınıf istatistikleri, madde analizi, KR-20
+│   ├── export.py            # (yeni) CSV ve Excel çıktısı
 │   ├── layout.py            # Form yerleşimi (tek doğruluk kaynağı)
 │   ├── align.py             # Köşe bulma, perspektif düzeltme, yön çözme
 │   ├── reader.py            # Işık normalizasyonu, balon ölçümü, öğrenci no
@@ -475,7 +520,11 @@ optik-form-okuyucu/
 ├── data/answer_key.json     # Cevap anahtarı
 ├── forms/bos_form.png       # Yazdırılacak boş form
 ├── samples/                 # Demo fotoğrafları
-├── tests/test_pipeline.py   # 30 otomatik test
+├── webapp/                  # (yeni) Flask web arayüzü: __init__.py, jobs.py, templates/, static/
+├── models/                  # (yeni) İsteğe bağlı yolov8n.onnx (depoya eklenmez)
+├── tests/test_pipeline.py   # 30 orijinal test
+├── tests/test_features.py   # 33 yeni test
+├── Dockerfile               # (yeni) Web arayüzü için kapsayıcı
 ├── docs/                    # README görselleri
 ├── .vscode/launch.json      # VS Code F5 yapılandırmaları
 ├── requirements.txt
@@ -498,9 +547,10 @@ Formu özelleştirmek (soru sayısı, şık sayısı, sütun düzeni, öğrenci 
 **Geliştirme fikirleri**
 
 - A/B kitapçık grubu desteği (her grup için ayrı anahtar)
-- PDF ya da çok sayfalı tarama girişi
-- Streamlit veya Flask ile web arayüzü, telefondan doğrudan fotoğraf yükleme
-- Sonuçları veritabanına yazma, sınıf bazında istatistikler (soru başına doğru oranı)
+- ~~PDF ya da çok sayfalı tarama girişi~~ (2.0'da eklendi)
+- ~~Flask ile web arayüzü, telefondan doğrudan fotoğraf yükleme~~ (2.0'da eklendi)
+- ~~Sınıf bazında istatistikler (soru başına doğru oranı)~~ (2.0'da eklendi); sonuçları kalıcı veritabanına yazma
+- Projeye özel YOLO modeli eğitimi (formgen.py ile otomatik etiketli sentetik veri üretilebilir)
 - Pillow ile Türkçe karakterli form yazıları
 - Silinmiş işaret tespiti (kısmen silinmiş şık ile yeni işaret ayrımı)
 

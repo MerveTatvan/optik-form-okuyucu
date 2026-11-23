@@ -6,7 +6,9 @@
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/main.py",
-      "args": ["demo"],
+      "args": [
+        "demo"
+      ],
       "console": "integratedTerminal"
     },
     {
@@ -14,7 +16,30 @@
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/main.py",
-      "args": ["grade", "samples", "--key", "data/answer_key.json", "--debug"],
+      "args": [
+        "grade",
+        "samples",
+        "--key",
+        "data/answer_key.json",
+        "--debug"
+      ],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Web arayüzü",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/main.py",
+      "args": [
+        "web"
+      ],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Testler",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
       "console": "integratedTerminal"
     }
   ]

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ rec.name }} · {{ key.exam_name }}{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <p class="muted"><a href="{{ url_for('results', job_id=data.id) }}">← {{ key.exam_name }} sonuçları</a></p>
+    <h1>{{ rec.name }}</h1>
+  </div>
+  <div class="actions">
+    {% if idx > 0 %}<a class="btn" href="{{ url_for('sheet', job_id=data.id, idx=idx - 1) }}">‹ Önceki</a>{% endif %}
+    {% if idx < n - 1 %}<a class="btn" href="{{ url_for('sheet', job_id=data.id, idx=idx + 1) }}">Sonraki ›</a>{% endif %}
+  </div>
+</div>
+
+{% if not s.ok %}
+  <div class="alert alert-err"><b>{{ 'Optik form değil' if s.status == 'not_form' else 'Okunamadı' }}:</b> {{ s.message }}</div>
+  {% for w in s.warnings %}<div class="alert alert-warn">{{ w }}</div>{% endfor %}
+{% else %}
+  {% for w in s.warnings %}<div class="alert alert-warn">{{ w }}</div>{% endfor %}
+  <div class="grid-sheet">
+    <section class="card">
+      <h2>Okunan form</h2>
+      {% if rec.image %}<a href="{{ url_for('image', job_id=data.id, name=rec.image) }}" target="_blank"><img class="overlay" src="{{ url_for('image', job_id=data.id, name=rec.image) }}" alt="Puanlanmış form"></a>{% endif %}
+      <p class="legend"><span class="sw g"></span> doğru <span class="sw r"></span> yanlış <span class="sw o"></span> çift işaret <span class="sw p"></span> şüpheli (kontrol edin) <span class="sw gl"></span> doğru cevabın yeri</p>
+      {% if rec.edited %}<p class="hint">Not: Görsel ilk okumayı gösterir; puan elle yapılan düzeltmeye göre hesaplanmıştır.</p>{% endif %}
+    </section>
+    <section class="card">
+      <h2>Puan: {{ s.result.score|num }} / {{ s.result.max_score|num }}</h2>
+      <p class="muted">Doğru {{ s.result.n_correct }} · Yanlış {{ s.result.n_wrong }} · Boş {{ s.result.n_blank }} · Çift {{ s.result.n_multiple }}</p>
+      <form method="post" class="editform">
+        <label class="field">Öğrenci No
+          <input type="text" name="student_id" value="{{ rec.student_id }}" maxlength="8" class="mono" pattern="[0-9?]{1,8}">
+        </label>
+        <p class="hint">Okuma hatası gördüyseniz cevabı değiştirip kaydedin; puan ve istatistikler güncellenir.</p>
+        <div class="answers">
+          {% for it in s.result.items %}
+            {% set q = it.number - 1 %}
+            {% set cur = rec.answers[q] or '' %}
+            <label class="ans st-{{ it.status }} {{ 'unc' if q in rec.uncertain else '' }}" title="Anahtar: {{ it.correct }}">
+              <span class="qn">{{ it.number }}</span>
+              <select name="q{{ q }}">
+                <option value="" {{ 'selected' if cur == '' }}>–</option>
+                {% for o in OPTIONS %}<option value="{{ o }}" {{ 'selected' if cur == o }}>{{ o }}</option>{% endfor %}
+                <option value="*" {{ 'selected' if cur == '*' }}>çift</option>
+              </select>
+              <span class="kk">{{ it.correct }}</span>
+            </label>
+          {% endfor %}
+        </div>
+        <button class="btn primary" type="submit">Düzeltmeleri kaydet</button>
+      </form>
+    </section>
+  </div>
+{% endif %}
+
+{% if rec.validation %}
+<section class="card">
+  <h2>Form doğrulama ayrıntısı</h2>
+  <p>{{ rec.validation.message }} <span class="muted">(güven {{ '%.0f'|format(rec.validation.confidence * 100) }}%)</span></p>
+  <table>
+    <thead><tr><th>Kontrol</th><th>Sonuç</th><th class="n">Değer</th><th>Açıklama</th></tr></thead>
+    <tbody>
+    {% for c in rec.validation.checks %}
+      <tr><td>{{ c.name }}</td><td>{% if c.ok %}<span class="badge ok">geçti</span>{% else %}<span class="badge bad">kaldı</span>{% endif %}</td><td class="n">{{ c.value|num }}</td><td>{{ c.message }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}
