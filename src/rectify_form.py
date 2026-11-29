@@ -1,16 +1,45 @@
 
+import argparse
 import cv2
 import numpy as np
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 
-IMAGE_PATH = PROJECT_DIR / "data" / "input" / "optik_form_isaretli.png"
-OUTPUT_PATH = PROJECT_DIR / "data" / "output" / "rectified_form.png"
+# Form düzenleri (soru sayısına göre).
+# marker_center: köşe karesi merkezinin sayfa kenarına uzaklığı.
+# 20 soruluk form generate_form.py, 30 soruluk form
+# create_omr_samples.py ile aynı olmalı.
+LAYOUTS = {
+    20: {"width": 1240, "height": 1754, "marker_center": 45,
+         "input": "optik_form_isaretli.png"},
+    30: {"width": 1500, "height": 1600, "marker_center": 50,
+         "input": "omr_filled_30q.png"},
+}
+
+parser = argparse.ArgumentParser(
+    description="Optik formun perspektifini düzeltir."
+)
+parser.add_argument(
+    "--form", type=int, choices=sorted(LAYOUTS), default=20,
+    help="Formdaki soru sayısı (varsayılan: 20)"
+)
+parser.add_argument("--input", type=Path, help="Düzeltilecek görsel")
+parser.add_argument(
+    "--output", type=Path,
+    default=PROJECT_DIR / "data" / "output" / "rectified_form.png",
+    help="Çıktı görselinin yolu"
+)
+args = parser.parse_args()
+
+layout = LAYOUTS[args.form]
+
+IMAGE_PATH = args.input or PROJECT_DIR / "data" / "input" / layout["input"]
+OUTPUT_PATH = args.output
 
 # Düzeltilmiş formun standart boyutları
-FORM_WIDTH = 1240
-FORM_HEIGHT = 1754
+FORM_WIDTH = layout["width"]
+FORM_HEIGHT = layout["height"]
 
 image = cv2.imread(str(IMAGE_PATH))
 
@@ -50,8 +79,9 @@ for contour in contours:
     ratio = w / h
 
     if 0.8 <= ratio <= 1.2:
-        center_x = x + w / 2
-        center_y = y + h / 2
+        # İlk ve son pikselin ortası (w / 2 yarım piksel kaydırır)
+        center_x = x + (w - 1) / 2
+        center_y = y + (h - 1) / 2
         candidates.append((center_x, center_y, area))
 
 # Dört görüntü köşesine en yakın kare adayını seç
@@ -96,7 +126,7 @@ source_points = np.array([
 ], dtype=np.float32)
 
 # Hedef noktaları: standart formun dört köşesindeki işaret merkezleri
-margin = 59
+margin = layout["marker_center"]
 target_points = np.array([
     [margin, margin],
     [FORM_WIDTH - margin, margin],
@@ -108,7 +138,8 @@ target_points = np.array([
 matrix = cv2.getPerspectiveTransform(source_points, target_points)
 
 rectified = cv2.warpPerspective(
-    image, matrix, (FORM_WIDTH, FORM_HEIGHT)
+    image, matrix, (FORM_WIDTH, FORM_HEIGHT),
+    borderValue=(255, 255, 255)
 )
 
 OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)

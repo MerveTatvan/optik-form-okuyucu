@@ -16,6 +16,8 @@ SECTION_OFFSET = 650
 START_Y = 330
 ROW_GAP = 72
 RADIUS = 18
+# Soru numarasının, sütundaki A baloncuğunun merkezine uzaklığı
+LABEL_GAP = 70
 
 # Dengeli örnek cevap anahtarı
 answers = list("ACBED" * 6)
@@ -75,7 +77,7 @@ def create_form():
 
         cv2.putText(
             image, f"{q:02d}",
-            (100 + offset, y + 7),
+            (OPTION_X[0] - LABEL_GAP + offset, y + 7),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.55, (0, 0, 0), 2, cv2.LINE_AA
         )
