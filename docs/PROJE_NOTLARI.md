@@ -1,7 +1,7 @@
 # Optik Form Okuma - Rapor ve Sunum Notları (Grup EM)
 
 Bu dosya, çalışma sırasında biriken ve rapora/sunuma girecek her önemli noktayı toplar.
-Son güncelleme: 9 Aralık 2026, 00:15 (Görev 5, Görev 6 ve GPS temizliği bitti; sırada SOURCES.md'nin son satırları, git ve sunum var).
+Son güncelleme: 10 Aralık 2026, 23:45 (Görev 5-11 ve 13 bitti; 3 yerel commit yapıldı, push YAPILMADI; depo herkese açık; konu metni uyumu ve YOLO kararı bölüm 12'de; sırada temiz klon testi, Merve'ye haber, push/PR ve sunum var).
 Bu dosyayı repoda `docs/PROJE_NOTLARI.md` olarak sakla.
 
 ---
@@ -252,3 +252,92 @@ Paylaşım öncesi 15 fotoğrafın (14 gölge + 30F_lamba_duz) EXIF'inden GPS ko
 - Kural istisnası: "orijinal fotoğraflara dokunulmaz" kuralı yalnızca bu 15 dosyanın üstveri (EXIF GPS) temizliği için, kullanıcının açık onayıyla, yedek alınarak ve piksel eşitliği kanıtlanarak esnetildi. Görüntü (piksel) verisi değişmedi; bu yüzden tüm sonuçlar (results/, F1 1,000) geçerli.
 - Raporda gizlilik/etik bölümünde anlatılabilir: "Telefon fotoğraflarının üstverisinde konum bilgisi bulundu; paylaşımdan önce piksel verisine dokunmadan yalnızca GPS bilgisi kaldırıldı ve doğrulandı."
 - Açık soru: GitHub deposu herkese açık mı özel mi? (Kullanıcı henüz yanıtlamadı; özel olsa da temizlik doğru.)
+
+## 11. Commit öncesi denetim ve commit'ler (10 Aralık 2026)
+
+### Görev 8: Commit öncesi denetim (salt okuma)
+- git status: branch elif-calisma; 4-5 modified (.gitignore, README.md, src/omr.py, src/read_answers.py, src/run_exam.py) + untracked (data/input/photos, _zor_ornekler, docs, requirements.txt, results, scripts, 5 yeni src dosyası, tests).
+- Boyut: commit edilecek toplam yaklaşık 40,7 MB; en büyük dosya 1,89 MB (30B_golge.jpeg); GitHub sınırı 100 MB.
+- venv/, __pycache__/, *.pyc zaten ignore ediliyordu. `.DS_Store` ignore EDİLMİYORDU (9 aday): .gitignore sonuna `.DS_Store` satırı eklendi (Görev 9), sonra 0 aday.
+- `foto_yedek_gps_oncesi` depo içinde YOK (proje klasörünün bir üstünde, git izlemiyor).
+- Kişisel yol (/Users/, Desktop/, elifuyanik): yok. Yalnızca ad-soyad geçiyor (SOURCES.md, notlar).
+- TODO/FIXME/XXX: tek eşleşme gerçek TODO değil.
+- Testler: 44/44 geçti. README komutları: 12 dosya/yol hepsi var; gri örnek (20A_gun_duz) gerçekten çalıştı: 20/20, 100/100, "Okuma yöntemi: gri (eşik 0.14)".
+- **İhlal (kayda geçsin):** Claude Code README'deki komutları doğrularken `compare_methods.py -h` çalıştırdı. Bu betik bayrak tanımadığı için baştan sona çalıştı ve `results/method_comparison.csv` dosyasını yeniden yazdı (22:30:04). Metrikler birebir aynı çıktı (gri F1 1,000, eski yöntem CV 0,928, 1 FP). Depoda başka dosya değişmedi. Dosya kodun ürettiği bir çıktı, değerler aynı, zarar yok. Ders: tanımadığın betiğe `-h` verme.
+- SOURCES.md'de "4 Aralık" eksik çıktı: kullanıcı satır 8'e ekledi (sonradan doğrulandı: 1 satır, satır 8).
+
+### Görev 9: .gitignore ve son inceleme
+- `.DS_Store` satırı eklendi (satır 221), tek satırlık değişiklik; `git status | grep DS_Store` boş.
+- `src/read_answers.py`: 124 satırdan 42'ye indi. Eskiden kendi okuma kodunu taşıyordu; şimdi omr.read_marks, omr.annotate ve omr.grade çağırıyor. Davranış aynı (sentetik çıktı HEAD ile birebir aynıydı).
+- `docs/ref/`: rect7.py = köşe bulma prototipi (src/corners.py:3 anıyor, KALIR). `docs/ref/PROJE_NOTLARI.md` = eski kopya (4 Aralık, 13 KB), commit EDİLMEDİ, diskte untracked duruyor.
+
+### Görev 10: Ön koşullar ve 3 commit (yerel, push YOK)
+- Ön koşullar: SOURCES.md "4 Aralık" (satır 8) ✔; git kimliği ilk başta TANIMSIZDI (✘), kullanıcı kendi `--local` olarak ayarladı ✔ (değerler yazdırılmadı); tüm görüntülerde GPS taraması 0/83 (_zor_ornekler dahil, 30F ilk çekim temiz) ✔.
+- Commit'ler (hepsi elif-calisma dalında, en yeni üstte):
+  1. `ab7dc0e` Okuma hattı: köşe bulma, balon okuma, değerlendirme ve testler (21 dosya: .gitignore, requirements.txt, src/, scripts/, tests/)
+  2. `0e6d560` Veri seti: 56 gerçek telefon fotoğrafı ve etiketler (60 dosya: 57 jpeg + 2 CSV + SOURCES.md; GPS 0)
+  3. `d077729` Sonuçlar, README ve proje notları (33 dosya: results/, README.md, docs/PROJE_NOTLARI.md, docs/ref/rect7.py)
+- Her commit sonunda `Co-Authored-By: Claude Sonnet 5.5` ve `Claude-Session` satırları var (yapay zekâ yardımı bilgisi; ders kuralı gerektirirse raporda belirtilmeli).
+- Yazar: Elif Uyanık (kullanıcının kendi git kimliği).
+- Dikkat: `git status` dalı `origin/elif-calisma`'nın 3 commit önünde gösteriyor. Yani uzakta `origin/elif-calisma` zaten var; eski commit'ler (3338915, 51ef5f7...) büyük olasılıkla uzakta. Push yapılmadı; yapılırsa bu 3 commit uzaktaki dala eklenir. Önceki notta "3338915 push edilmedi" yazıyordu, bu satırla düzeltildi: kesin durum `git branch -vv` ile doğrulanmalı.
+- `main` dalına dokunulmadı.
+- Notlar: bu dosyanın güncel hâli (bölüm 11 dahil) depodaki docs/PROJE_NOTLARI.md'den yenidir. Commit 3'te giren sürüm 9 Aralık 00:15 sürümüydü. Yenisi sonraki küçük bir commit'le eklenecek.
+
+### Açık işler
+- [ ] GitHub deposu herkese açık mı özel mi? (hâlâ cevaplanmadı)
+- [ ] `git branch -vv` ve `git status -sb` ile uzak durum doğrulanacak, sonra push kararı (kullanıcı onaylamadan push yok).
+- [ ] elif-calisma → main için PR; Merve ile koordinasyon.
+- [ ] docs/ref/PROJE_NOTLARI.md (eski kopya, untracked): silinecek mi, ignore mu? Kullanıcı kararı.
+- [ ] Bu güncel notları docs/PROJE_NOTLARI.md'ye kopyalayıp küçük commit.
+- [ ] Sunum malzemesi: 0,530 → 0,928 → 1,000; çözünürlük hikâyesi 0,858 → 1,000; karışıklık matrisleri; koşul bazlı F1; zor örnekler; SVM/RF "karmaşık modele gerek yok"; dürüst sınırlar; gizlilik/GPS hikâyesi.
+- [ ] İsteğe bağlı: 30D_lamba_duz yeniden çekim; teslimden sonra foto_yedek_gps_oncesi silinebilir.
+
+## 12. Konu metnine uyum, YOLO kararı ve Merve'nin depodaki katkısı (10 Aralık 2026)
+
+### Onaylanan konu (Grup EM, onaylandı, 29 Eylül 2026)
+"Optik Form (Cevap Kâğıdı) Otomatik Okuma: Telefonla çekilen cevap kâğıdı fotoğrafında formu hizalayıp işaretli şıkları tespit eden, cevap anahtarıyla karşılaştırarak puanlayan sistem. Yöntem: OpenCV ile perspektif düzeltme ve eşikleme, kontur analizi, isteğe bağlı Roboflow + YOLO ile şık tespiti. Alan: Sınav değerlendirme, anket okuma, eğitim kurumları."
+
+| Konu metnindeki ifade | Durum |
+|---|---|
+| Telefonla çekilen cevap kâğıdı fotoğrafı | Yapıldı: 56 gerçek iPhone fotoğrafı (14 form x 4 koşul) |
+| Formu hizalama, OpenCV ile perspektif düzeltme | Yapıldı: 4 köşe işaretinden perspektif düzeltme (omr.py) |
+| Eşikleme | Yapıldı: köşe bulmada adaptif eşikleme; balon okumada eşik 0,14 |
+| Kontur analizi | Büyük olasılıkla yapıldı (köşe işaretleri koyu bölgelerin alan/şekil analiziyle bulunuyor). Raporda "kontur analizi" demeden önce src/corners.py kodunda DOĞRULA. |
+| İşaretli şıkları tespit | Yapıldı: bubbles.py, gri iç disk skoru |
+| Cevap anahtarıyla puanlama | Yapıldı: run_exam.py, answer_key.json |
+| İsteğe bağlı Roboflow + YOLO | YAPILMADI (isteğe bağlıydı) |
+| Alan: sınav değerlendirme | Yapıldı |
+- Konu metninde web sitesi/web arayüzü YOK; yapılması gerekmiyor (isteğe bağlı demo fikri, zorunlu değil).
+- Konu metninin ÖTESİNDE yapılanlar: ML ölçümleri (karışıklık matrisi, accuracy, precision, recall, F1), çözünürlük normalizasyonu, bırak-bir-formu-çıkar doğrulaması, SVM/RF karşılaştırması.
+
+### YOLO kararı: KULLANILMADI (Merve de bilmeli)
+- Karar: Roboflow + YOLO kullanılmadı. Konu metninde "isteğe bağlı" olarak geçiyor, yani zorunlu değil.
+- Neden: (1) Klasik yöntem 56 fotoğrafta 1360 sorunun 1360'ını doğru okudu (F1 1,000); karmaşık modele ihtiyaç kalmadı. (2) YOLO her balon için kutu etiketi ister; 6800 balonu elle etiketlemek çok uzun sürer; kutuları kendi balon konumlarımızdan otomatik üretirsek YOLO bizim yönteme bağımlı olur ve bağımsız bir karşılaştırma olmaz. (3) Eğitim GPU ister (Mac'te yavaş, Colab gibi ayrı kurulum gerekir). (4) ultralytics + PyTorch birkaç GB; requirements ve README karmaşıklaşır, başkasının bilgisayarında kurulum riskli olur. (5) Dürüst doğrulama için (bırak-bir-formu-çıkar gibi) birden fazla eğitim gerekir; tahminen yarım gün ile bir gün. (6) Şu an F1 1,000; YOLO'nun bunu geçmesi beklenmez, eşit ya da düşük çıkması olası.
+- YOLO ne değiştirirdi: yalnızca "bu balon dolu mu boş mu" kararını; köşe bulma, düzeltme, balon yeri, puanlama ve değerlendirme aynı kalırdı. SVM/RF gibi karşılaştırmaya eklenen bir yöntem olurdu.
+- Rapor/sunum için önerilen cümle: "İsteğe bağlı Roboflow + YOLO yaklaşımı kullanılmamıştır. Klasik görüntü işleme yöntemi tüm veri setinde F1 1,000 verdiği için bunun yerine SVM ve Random Forest ile karşılaştırma yapılmış ve karmaşık bir modelin gerekli olmadığı görülmüştür. Roboflow + YOLO ile şık tespiti, daha çeşitli form ve daha fazla veriyle gelecek çalışma olarak denenebilir."
+- Zaman kalırsa (teslim tarihine göre): küçük, "deneysel" işaretli bir YOLO denemesi sonradan eklenebilir. Şimdilik yapılmıyor.
+- Bu bilgiyi Merve'ye ilet; raporda/sunumda ikisi de aynı şeyi söylemeli.
+
+### Merve'nin depodaki katkısı (Görev 11, git geçmişi)
+- main dalı: 4 commit, hepsi MerveTatvan, 13 Ekim 2026: Initial commit, "Add optical answer sheet generator", "Add optical form reading and answer validation", "Yeni optik form özellikleri, test senaryoları ve 30 soruluk örnekler eklendi" (30d15d2, main'in ucu; yerel main == origin/main).
+- main'deki 26 dosyanın hepsini ilk ekleyen MerveTatvan. 9'u elif-calisma'da DEĞİŞTİ: .gitignore, README.md (2 satırdan 279 satıra, baştan yazıldı), create_omr_samples.py, read_answers.py, rectify_form.py, run_exam.py, omr_blank_30q.png, omr_filled_30q.png, omr_test_blank_multiple_30q.png. 17'si DEĞİŞMEDİ.
+- Değişmeyen 17: answer_key.json, omr_answer_key_30q.json, optik_form_bos.png, optik_form_bos_test.png, optik_form_coklu_test.png, optik_form_isaretli.png, data/input/rectified_form.png, data/output/ (annotated_results.png, detected_answers.json, detected_markers.png, dark_regions.png, form_inspection.png), src/detect_markers.py, fill_answers.py, generate_form.py, test_blank_answer.py, test_multiple_answers.py.
+- Kullanım: answer_key.json, omr_answer_key_30q.json, optik_form_bos.png, optik_form_coklu_test.png, optik_form_isaretli.png README/testlerde kullanılıyor (kalmalı). generate_form.py/fill_answers.py README ağacında. dark_regions.png ve form_inspection.png hiçbir yerde anılmıyor; detect_markers.py, test_blank_answer.py, test_multiple_answers.py bağımsız betikler (birim test değil; unittest yalnızca tests/ çalıştırır). Hepsi zararsız, SİLİNMEDİ ve silinmeyecek (Merve'nin emeği, silmek PR'ı karıştırır).
+- src/omr.py main'de YOK; elif-calisma'da eklendi (okuma, puanlama, düzeltme tek modülde).
+- elif-calisma: main'in 5 commit önünde (51ef5f7 ve 3338915, 29 Kasım; ab7dc0e, 0e6d560, d077729, 10 Aralık; hepsi Elif Uyanık). main'de elif-calisma'da olmayan commit yok; ayrışma noktası 30d15d2; birleştirme çakışması beklenmez. main..HEAD: 119 dosya, +6573 / -328; 110 eklendi, 9 değişti, silinen/yeniden adlandırılan YOK.
+- Merve'ye haber verilecek: onun 9 dosyası değişti (özellikle 3 örnek PNG, create_omr_samples.py, read_answers.py, rectify_form.py, run_exam.py, README).
+- "Website vardı" sorusu: main'de web sitesi/arayüz YOK (dosya adı, README, .py import taraması; silinen dosya yok; yalnızca main ve elif-calisma dalları var). Tek arayüz izi: src/run_exam.py içinde tkinter masaüstü dosya seçme penceresi (satır 5-6 import, 25 askopenfilename, 32 tk.Tk()). Kullanıcının hatırladığı büyük olasılıkla bu pencere. Merve'nin bilgisayarında GitHub'a atılmamış bir şey olabilir; Merve'ye sorulacak.
+- Pencere hâlâ çalışıyor mu: `python src/run_exam.py --output-dir /tmp/dosya_penceresi_testi` (ASLA --output-dir'siz çalıştırma: varsayılan data/output/ üstüne yazar). Henüz denenmedi.
+
+### Gizlilik notu
+- Grup/üye ekran görüntüsünde öğrenci numaraları var: README, notlar ve depoda numara OLMAMALI; yalnızca "Grup EM, Elif Uyanık ve Merve Tatvan".
+- Depo HERKESE AÇIK (kullanıcı 10 Aralık 23:06'da söyledi). Push öncesi: commit e-postası (git log -5 --format='%h %an <%ae>'; kişisel e-posta görünüyorsa GitHub noreply adresi), fotoğraf/form içeriğinde ad-numara-arka plan kontrolü.
+
+### Açık işler (10 Aralık 23:45)
+- [ ] Görev 12: temiz klon testi (yalnızca commit edilmiş hâl, /tmp/temiz_klon, yeni venv, testler, README komutları); bekliyor.
+- [ ] Commit e-postası ve fotoğraf içeriği kontrolü (herkese açık depo).
+- [ ] Merve'ye haber: değişen 9 dosya, YOLO yapılmadı, "website" sorusu, PR.
+- [ ] Bu notların güncel hâlini docs/PROJE_NOTLARI.md'ye kopyala + küçük commit.
+- [ ] `git branch -vv` ile uzak durum doğrulama; push ve PR (kullanıcı onayı olmadan push yok).
+- [ ] Sunum/rapor: "kontur analizi" ifadesini corners.py'de doğrula; YOLO cümlesi; Merve/Elif katkı bölümü.
+- [ ] İsteğe bağlı: web arayüzü demosu (zorunlu değil), küçük YOLO denemesi (zaman kalırsa), 30D_lamba_duz yeniden çekim.
