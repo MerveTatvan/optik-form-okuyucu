@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import filedialog
 from pathlib import Path
 
+import bubbles
 import omr
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -14,7 +15,6 @@ OUTPUT_DIR = PROJECT_DIR / "data" / "output"
 
 # --form verilmediğinde: 30 soruluk form, perspektif düzeltme yok
 DEFAULT_FORM = 30
-DEFAULT_RESULT_X = [1050, 1350]
 
 
 def parse_args(argv):
@@ -22,7 +22,8 @@ def parse_args(argv):
         description=(
             "Optik formu okuyup puanlar. --form verilirse okumadan önce "
             "perspektif düzeltilir. Argümansız çalıştırınca 30 soruluk "
-            "form düzeltme yapılmadan okunur."
+            "form düzeltme yapılmadan okunur. Gerçek telefon fotoğrafları "
+            "için --form ile birlikte --method gri kullanın."
         )
     )
     parser.add_argument(
@@ -41,7 +42,18 @@ def parse_args(argv):
         "--output-dir", type=Path,
         help="Sonuç klasörü (varsayılan: data/output)"
     )
+    parser.add_argument(
+        "--method", choices=("sabit", "gri"), default="sabit",
+        help=(
+            "Okuma yöntemi. sabit (varsayılan): sabit eşikli okuma, temiz "
+            "(bilgisayarda üretilmiş) formlar için. gri: köşe bulma, ızgara "
+            "hizalama ve gri skor; gerçek fotoğraflar için (--form gerekli)"
+        )
+    )
     args = parser.parse_args(argv)
+
+    if args.method == "gri" and args.form is None:
+        parser.error("--method gri için --form gerekli.")
 
     if args.form is None and (args.image or args.key or args.output_dir):
         parser.error("--image, --key ve --output-dir için --form gerekli.")
@@ -165,11 +177,7 @@ def main(argv=()):
     image_path, key_path = paths
     answer_key, question_numbers = load_answer_key(key_path)
 
-    if rectify and len(question_numbers) > form:
-        raise ValueError(
-            f"Cevap anahtarında {len(question_numbers)} soru var; "
-            f"{form} soruluk form için fazla."
-        )
+    omr.check_key_length(form, len(question_numbers))
 
     # Sınav görselini yükle
     image = cv2.imread(str(image_path))
@@ -177,12 +185,18 @@ def main(argv=()):
     if image is None:
         raise ValueError("Seçilen sınav görseli okunamadı.")
 
-    result_x = DEFAULT_RESULT_X
+    result_x = omr.LAYOUTS[form]["result_x"]
     rectified_path = None
+    detected_answers = None
 
     if rectify:
-        image = omr.rectify(image, form)
-        result_x = omr.LAYOUTS[form]["result_x"]
+        if args.method == "gri":
+            photo = bubbles.read_photo(image, form)
+            # bubbles.read_photo form şekli korumasını çağırmaz
+            omr.check_form_shape(photo.corners.points, form)
+            image, detected_answers = photo.rectified, photo.answers
+        else:
+            image = omr.rectify(image, form)
 
         output_dir.mkdir(parents=True, exist_ok=True)
         rectified_path = output_dir / "rectified_form.png"
@@ -191,7 +205,9 @@ def main(argv=()):
             "Düzeltilmiş görüntü kaydedilemedi."
         )
 
-    detected_answers = omr.read_marks(image, form, question_numbers)
+    if detected_answers is None:
+        detected_answers = omr.read_marks(image, form, question_numbers)
+
     annotated = omr.annotate(image, form, detected_answers, result_x)
     result = omr.grade(detected_answers, answer_key)
 
@@ -215,6 +231,9 @@ def main(argv=()):
 
     # Sonuç raporu
     print("\n=== SINAV SONUÇLARI ===")
+
+    if args.method == "gri":
+        print(f"Okuma yöntemi: gri (eşik {bubbles.MARK_THRESHOLD})")
 
     for question, detected in detected_answers.items():
         expected = answer_key[question]
