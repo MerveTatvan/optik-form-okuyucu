@@ -559,3 +559,7 @@ Formu özelleştirmek (soru sayısı, şık sayısı, sütun düzeni, öğrenci 
 ## Lisans
 
 MIT
+
+## Katkıda bulunanlar
+
+- **Elif Uyanık:** Projenin ilk sürümünde 20 ve 30 soruluk form şablonları, köşe işaretiyle perspektif düzeltme, boş ve çoklu işaret tespiti ile puanlama akışını geliştirdi. Bu çalışma commit geçmişiyle birlikte [`elif-calisma/`](elif-calisma/) klasöründe yer alıyor.
