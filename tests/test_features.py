@@ -311,3 +311,46 @@ def test_web_key_from_sheet(client, photos, blank):
                     content_type="multipart/form-data")
     js = r.get_json()
     assert js["key"] == KEY and js["sheets"][0]["status"] == "ok"
+
+
+# ---------------------------------------------------------------- telefon kamerası ekranı (/mobil)
+def test_mobile_page_and_pwa_files(client):
+    page = client.get("/mobil").get_data(as_text=True)
+    assert "Optik formu çek" in page and 'capture="environment"' in page and "manifest.webmanifest" in page
+    man = client.get("/manifest.webmanifest")
+    assert man.status_code == 200 and "manifest+json" in man.content_type
+    assert man.get_json()["start_url"] == "/mobil"
+    for icon in man.get_json()["icons"]:
+        assert client.get(icon["src"]).status_code == 200
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200 and "javascript" in sw.content_type and sw.headers["Service-Worker-Allowed"] == "/"
+    for asset in ("/static/mobile.js", "/static/mobile.css", "/static/icons/apple-touch-icon.png"):
+        assert client.get(asset).status_code == 200
+    assert "/mobil" in client.get("/").get_data(as_text=True)
+
+
+def test_mobile_key_from_photo(client, blank):
+    key_photo = simulate_photo(fill_form(blank, list(KEY), "", 2, 3), seed=5)
+    r = client.post("/api/key", data={"key_file": (_io.BytesIO(jpg(key_photo)), "anahtar.jpg")},
+                    content_type="multipart/form-data")
+    js = r.get_json()
+    assert r.status_code == 200 and js["key"] == KEY and js["n"] == len(KEY)
+    r = client.post("/api/key", data={"key_file": (_io.BytesIO(jpg(_not_form_images(blank)["scene"])), "x.jpg")},
+                    content_type="multipart/form-data")
+    assert r.status_code == 422 and "okunamadı" in r.get_json()["error"]
+    assert client.post("/api/key", data={}, content_type="multipart/form-data").status_code == 400
+
+
+def test_mobile_single_photo_flow(client, photos, blank):
+    """Telefonun yaptığı istek: tek fotoğraf + yazılı anahtar -> puan ya da 'form değil'."""
+    def send(img, name):
+        return client.post("/api/grade", data={"key_mode": "text", "key_text": KEY, "exam_name": "Mobil",
+                                               "wrong_penalty": "0", "sheets": [(_io.BytesIO(jpg(img)), name)]},
+                           content_type="multipart/form-data").get_json()
+    js = send(photos[0], "kagit_1.jpg")
+    sh = js["sheets"][0]
+    assert sh["status"] == "ok" and sh["max_score"] == 100 and len(sh["answers"]) == 40
+    assert client.get(f"/results/{js['job_id']}/img/0.jpg").status_code == 200
+    for kind in ("scene", "text", "noise"):
+        sh = send(_not_form_images(blank)[kind], f"{kind}.jpg")["sheets"][0]
+        assert sh["status"] != "ok" and sh["message"]

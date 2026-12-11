@@ -153,6 +153,25 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
     def blank_pdf():
         return _download(blank_form_pdf(), "bos_optik_form.pdf", "application/pdf")
 
+    # ------------------------------------------------------------------ mobil (telefon kamerası)
+    @app.get("/mobil")
+    def mobile():
+        """Telefonda kamerayla çekip anında puanlama ekranı (ana ekrana eklenebilir web uygulaması)."""
+        return render_template("mobile.html")
+
+    @app.get("/manifest.webmanifest")
+    def manifest():
+        return send_from_directory(app.static_folder, "manifest.webmanifest",
+                                   mimetype="application/manifest+json", max_age=0)
+
+    @app.get("/sw.js")
+    def service_worker():
+        # Kök adresten sunulur ki uygulamanın tamamını kapsayabilsin.
+        resp = send_from_directory(app.static_folder, "sw.js", mimetype="text/javascript", max_age=0)
+        resp.headers["Service-Worker-Allowed"] = "/"
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
     # ------------------------------------------------------------------ JSON API
     @app.post("/api/validate")
     def api_validate():
@@ -169,6 +188,19 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
             v["page"] = page.name
             out.append(v)
         return jsonify(pages=out)
+
+    @app.post("/api/key")
+    def api_key():
+        """Doğru cevapları işaretlenmiş anahtar formunun fotoğrafından cevap anahtarını okur."""
+        f = request.files.get("key_file")
+        if not f or not f.filename:
+            return jsonify(error="Cevap anahtarı formunun fotoğrafı yok"), 400
+        n_q = int(_float(request.form.get("n_questions"), 0, 0, L.NUM_QUESTIONS))
+        try:
+            answers, warnings = answers_from_key_sheet(f.read(), Path(f.filename).name, n_q)
+        except ValueError as e:
+            return jsonify(error=str(e)), 422
+        return jsonify(key="".join(answers), n=len(answers), warnings=warnings)
 
     @app.post("/api/grade")
     def api_grade():

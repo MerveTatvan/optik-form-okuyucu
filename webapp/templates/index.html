@@ -5,6 +5,8 @@
   <p>Cevap anahtarını girin, öğrencilerin optik formlarını fotoğraf, tarama (PDF) ya da ZIP olarak yükleyin.
      Sistem her formu düzleştirir, işaretleri okur, puanlar ve sınıf istatistiklerini çıkarır.
      Optik form olmayan bir görsel yüklerseniz uyarılırsınız.</p>
+  <p class="hint">📱 Telefonda kâğıtları tek tek çekip anında puanlamak için <a href="{{ url_for('mobile') }}">kamera ekranını</a> açın
+     (sunucuyu <code>python main.py web --host 0.0.0.0</code> ile başlatın, telefon aynı Wi-Fi'de olsun).</p>
 </section>
 
 <form id="gradeForm" method="post" action="{{ url_for('grade_route') }}" enctype="multipart/form-data">

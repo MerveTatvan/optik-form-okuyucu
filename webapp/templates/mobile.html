@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Optik Form Okuyucu · Kamera</title>
+  <meta name="theme-color" content="#1f4e79">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Optik Form">
+  <link rel="manifest" href="{{ url_for('manifest') }}">
+  <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='mobile.css') }}">
+</head>
+<body class="m">
+  <header class="m-top">
+    <div class="m-brand">
+      <svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="9" r="2.6" fill="currentColor"/><circle cx="13" cy="9" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="18" cy="9" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="13" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="18" cy="17" r="2.6" fill="currentColor"/></svg>
+      <span>Optik Form</span>
+    </div>
+    <button class="m-chip" id="examChip" type="button" aria-controls="setup">Sınav: <b id="examName">—</b></button>
+  </header>
+
+  <main class="m-main">
+    <!-- 1) Sınav ayarları -->
+    <section class="m-card" id="setup">
+      <h2>Sınav ayarları</h2>
+      <label class="field">Sınav adı
+        <input type="text" id="exam" maxlength="120" placeholder="ör. 10-A Matematik">
+      </label>
+      <label class="field">Cevap anahtarı
+        <textarea id="key" rows="3" autocapitalize="characters" autocomplete="off" spellcheck="false"
+                  placeholder="ABCDEABCDE…  ya da  1-A 2-B 3-C"></textarea>
+      </label>
+      <p class="hint"><span id="keyCount"></span> A–E harfleri, iptal soru için X.</p>
+      <label class="btn m-btn-ghost m-file">
+        <input type="file" accept="image/*" capture="environment" id="keyPhoto">
+        📷 Anahtar formunu çekerek doldur
+      </label>
+      <p class="hint">Doğru cevapları boş bir forma işaretleyip fotoğrafını çekin, anahtar kendiliğinden yazılır.</p>
+      <label class="field">Yanlış cezası
+        <select id="penalty">
+          <option value="0">Yok</option>
+          <option value="0.25">4 yanlış 1 doğruyu götürür</option>
+          <option value="0.3333">3 yanlış 1 doğruyu götürür</option>
+        </select>
+      </label>
+      <div class="m-msg" id="setupMsg" hidden></div>
+      <button class="btn primary m-wide" id="saveSetup" type="button">Kaydet ve kâğıt okumaya başla</button>
+    </section>
+
+    <!-- 2) Çekim -->
+    <section class="m-capture" id="capture" hidden>
+      <label class="m-shutter" id="shutter">
+        <input type="file" accept="image/*" capture="environment" id="photo">
+        <span class="m-shutter-icon" aria-hidden="true">📷</span>
+        <span class="m-shutter-text">Optik formu çek</span>
+        <span class="m-shutter-hint">Formun dört köşesi görünsün, gölge düşmesin</span>
+      </label>
+      <label class="m-link">
+        <input type="file" accept="image/*" id="gallery">
+        ya da galeriden seç
+      </label>
+    </section>
+
+    <!-- 3) Sonuç -->
+    <section class="m-result" id="result" hidden aria-live="polite"></section>
+
+    <!-- 4) Oturum listesi -->
+    <section class="m-card" id="session" hidden>
+      <div class="m-row">
+        <h2>Okunan kâğıtlar <span class="muted" id="sessCount"></span></h2>
+        <span class="m-avg" id="sessAvg"></span>
+      </div>
+      <ul class="m-list" id="sessList"></ul>
+      <div class="m-actions">
+        <button class="btn" id="csvBtn" type="button">CSV indir</button>
+        <button class="btn" id="clearBtn" type="button">Listeyi temizle</button>
+      </div>
+    </section>
+
+    <p class="m-foot"><a href="{{ url_for('index') }}">Bilgisayar görünümü</a> · <a href="{{ url_for('blank_pdf') }}">Boş form (PDF)</a></p>
+  </main>
+
+  <div class="m-busy" id="busy" hidden><div class="spinner"></div><p id="busyText">Form okunuyor…</p></div>
+
+  <script src="{{ url_for('static', filename='mobile.js') }}"></script>
+</body>
+</html>

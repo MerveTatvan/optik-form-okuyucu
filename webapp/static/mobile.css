@@ -1,0 +1,79 @@
+/* Telefon kamerası ekranı (/mobil). style.css'teki renk değişkenlerini kullanır. */
+[hidden] { display: none !important; }
+body.m { min-height: 100vh; min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+.m-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+  padding: calc(.6rem + env(safe-area-inset-top)) 1rem .6rem; background: var(--accent); color: var(--accent-text); }
+.m-brand { display: flex; align-items: center; gap: .45rem; font-weight: 700; font-size: 1.05rem; }
+.m-chip { font: inherit; font-size: .85rem; color: inherit; background: color-mix(in srgb, var(--accent-text) 16%, transparent);
+  border: 0; border-radius: 999px; padding: .35rem .8rem; max-width: 58vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.m-main { max-width: 560px; margin: 0 auto; padding: 1rem .9rem 2rem; }
+.m-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1rem; margin-bottom: 1rem; }
+.m-card h2 { margin-bottom: .7rem; }
+.m-row { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.m-wide { width: 100%; justify-content: center; padding: .85rem 1rem; font-size: 1rem; }
+.m-file { width: 100%; justify-content: center; margin: .2rem 0 0; }
+.m-file input, .m-shutter input, .m-link input { display: none; }
+.m-btn-ghost { border-style: dashed; }
+.m-msg { border-radius: 8px; padding: .6rem .8rem; margin: .6rem 0; font-size: .9rem; }
+.m-msg.err { background: var(--bad-bg); color: var(--bad); }
+.m-msg.ok { background: var(--ok-bg); color: var(--ok); }
+.m-msg.warn { background: var(--warn-bg); color: var(--warn); }
+textarea#key { font-size: 1rem; }
+input, select, textarea { font-size: 16px !important; } /* iOS'ta odaklanınca yakınlaştırmayı önler */
+
+/* Deklanşör */
+.m-capture { display: flex; flex-direction: column; align-items: center; gap: .7rem; margin: .4rem 0 1.2rem; }
+.m-shutter { width: 100%; display: flex; flex-direction: column; align-items: center; gap: .35rem; cursor: pointer;
+  background: var(--accent); color: var(--accent-text); border-radius: 18px; padding: 1.6rem 1rem 1.3rem; text-align: center;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent); -webkit-tap-highlight-color: transparent; }
+.m-shutter:active { transform: scale(.985); }
+.m-shutter-icon { font-size: 2.6rem; line-height: 1; }
+.m-shutter-text { font-size: 1.25rem; font-weight: 700; }
+.m-shutter-hint { font-size: .85rem; opacity: .85; }
+.m-link { color: var(--accent-2); text-decoration: underline; cursor: pointer; font-size: .95rem; }
+
+/* Sonuç kartı */
+.m-result { border-radius: 16px; padding: 1.1rem 1rem; margin-bottom: 1rem; border: 2px solid transparent; animation: pop .18s ease-out; }
+@keyframes pop { from { transform: scale(.97); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .m-result { animation: none; } }
+.m-result.ok { background: var(--surface); border-color: var(--ok); }
+.m-result.bad { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+.m-result.err { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+.m-result h2 { font-size: 1.15rem; margin: 0 0 .3rem; }
+.m-result .m-bigicon { font-size: 2.4rem; line-height: 1; margin-bottom: .3rem; }
+.m-result p { margin: .3rem 0; }
+.m-score { display: flex; align-items: baseline; gap: .4rem; margin: .1rem 0 .2rem; }
+.m-score b { font-size: 3rem; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ok); }
+.m-score b.fail { color: var(--bad); }
+.m-score span { color: var(--muted); font-size: 1.1rem; }
+.m-sid { color: var(--muted); font-size: .95rem; }
+.m-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin: .8rem 0; }
+.m-counts div { background: var(--bg); border-radius: 10px; padding: .45rem .2rem; text-align: center; }
+.m-counts b { display: block; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.m-counts span { font-size: .75rem; color: var(--muted); }
+.m-counts .c-ok b { color: var(--ok); } .m-counts .c-bad b { color: var(--bad); } .m-counts .c-mul b { color: #d97706; }
+.m-result img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); margin-top: .5rem; background: #fff; }
+.m-result .m-warn { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: .5rem .7rem; margin: .4rem 0; font-size: .88rem; }
+.m-result .m-tips { margin: .5rem 0 .2rem; padding-left: 1.1rem; font-size: .9rem; color: var(--text); }
+.m-result .m-actions { margin-top: .8rem; }
+.m-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.m-actions .btn { flex: 1; justify-content: center; }
+.m-result.bad .btn.primary, .m-result.err .btn.primary { background: var(--bad); border-color: var(--bad); }
+
+/* Oturum listesi */
+.m-avg { font-weight: 700; color: var(--accent-2); white-space: nowrap; }
+.m-list { list-style: none; margin: 0 0 .8rem; padding: 0; }
+.m-list li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .6rem .2rem; border-bottom: 1px solid var(--line); cursor: pointer; }
+.m-list li:last-child { border-bottom: 0; }
+.m-list .who { display: flex; flex-direction: column; min-width: 0; }
+.m-list .who b { font-family: ui-monospace, Menlo, monospace; font-size: .95rem; }
+.m-list .who span { color: var(--muted); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-list .pts { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.1rem; }
+.m-list .pts.fail { color: var(--bad); }
+.m-list .dup { color: var(--warn); font-size: .75rem; }
+.m-foot { text-align: center; font-size: .82rem; color: var(--muted); margin-top: 1.5rem; }
+
+.m-busy { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; text-align: center;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); }
+.m-busy[hidden] { display: none; }
+.m-busy p { margin-top: .8rem; font-weight: 600; }

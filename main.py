@@ -124,10 +124,27 @@ def cmd_demo(args):
     cmd_grade(args)
 
 
+def _lan_ip():
+    """Bilgisayarın yerel ağdaki IP adresi (telefonun bağlanacağı adres). Dışarıya veri gönderilmez."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            return s.getsockname()[0]
+    except OSError:
+        return None
+
+
 def cmd_web(args):
     from webapp import create_app
     app = create_app()
     print(f"Web arayüzü: http://{args.host}:{args.port}  (durdurmak için Ctrl+C)")
+    if args.host in ("0.0.0.0", "::"):
+        ip = _lan_ip()
+        if ip:
+            print(f"Telefondan (aynı Wi-Fi): http://{ip}:{args.port}/mobil")
+    else:
+        print(f"Telefondan açmak için: python main.py web --host 0.0.0.0 --port {args.port}")
     app.run(host=args.host, port=args.port, debug=args.debug)
 
 
