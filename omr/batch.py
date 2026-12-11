@@ -8,6 +8,7 @@ from typing import Iterable, Optional
 
 import numpy as np
 
+from . import elif_form
 from .documents import Page
 from .grader import AnswerKey, GradeResult, grade
 from .reader import ReadResult, ReaderParams, read_form
@@ -41,9 +42,12 @@ class SheetResult:
         return "".join(a if a else "-" for a in self.read.answers[:n])
 
 
-def process_page(page: Page, key: AnswerKey, params: Optional[ReaderParams] = None, detector=None) -> SheetResult:
+def process_page(page: Page, key: AnswerKey, params: Optional[ReaderParams] = None, detector=None,
+                 form_type: str = elif_form.STANDARD) -> SheetResult:
     if page.image is None:
         return SheetResult(page.name, STATUS_ERROR, page.error or "Dosya okunamadı.")
+    if elif_form.is_elif(form_type):
+        return _process_elif_page(page, key, form_type)
     v = validate_form(page.image, detector)
     if not v.is_form:
         return SheetResult(page.name, STATUS_NOT_FORM, v.message, validation=v, warnings=list(v.warnings))
@@ -62,9 +66,26 @@ def process_page(page: Page, key: AnswerKey, params: Optional[ReaderParams] = No
     return SheetResult(page.name, STATUS_OK, "Puanlandı", v, read, res, overlay, warnings)
 
 
+def _process_elif_page(page: Page, key: AnswerKey, form_type: str) -> SheetResult:
+    """Elif'in 20/30 soruluk formu (gerçek telefon fotoğrafı yöntemi)."""
+    try:
+        read, rectified, centers = elif_form.read_elif_form(page.image, form_type)
+    except elif_form.ElifFormError as e:
+        return SheetResult(page.name, STATUS_NOT_FORM, str(e))
+    n_form = len(centers)
+    if key.n > n_form:
+        return SheetResult(page.name, STATUS_ERROR,
+                           f"Cevap anahtarında {key.n} soru var ama bu form {n_form} soruluk.")
+    res = grade(read, key)
+    overlay = elif_form.draw_elif_overlay(rectified, centers, read, key, res)
+    warnings = [f"{n_form} soruluk form okundu. Bu formda öğrenci numarası alanı yok; "
+                "isterseniz kâğıt sayfasından elle girin."]
+    return SheetResult(page.name, STATUS_OK, "Puanlandı", None, read, res, overlay, warnings)
+
+
 def process_pages(pages: Iterable[Page], key: AnswerKey, params: Optional[ReaderParams] = None,
-                  detector=None) -> list:
-    sheets = [process_page(p, key, params, detector) for p in pages]
+                  detector=None, form_type: str = elif_form.STANDARD) -> list:
+    sheets = [process_page(p, key, params, detector, form_type) for p in pages]
     _flag_duplicate_ids(sheets)
     return sheets
 

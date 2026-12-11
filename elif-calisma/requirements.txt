@@ -1,0 +1,6 @@
+# Projenin kullandığı üçüncü taraf paketler (sürümler ./venv'den okundu,
+# Python 3.12.0). tkinter Python ile birlikte gelir, pip ile kurulmaz.
+opencv-python==5.0.0.93
+numpy==2.5.5
+matplotlib==3.11.2
+scikit-learn==1.9.1

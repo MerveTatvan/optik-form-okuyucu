@@ -4,7 +4,6 @@ import numpy as np
 
 LETTERS = ["A", "B", "C", "D", "E"]
 
-MARKER_THRESHOLD = 80
 BINARY_THRESHOLD = 160
 SAMPLE_RADIUS = 12
 MARK_THRESHOLD = 0.15
@@ -16,12 +15,14 @@ MARK_THRESHOLD = 0.15
 # result_x: her sütunda sonuç yazısının x konumu.
 LAYOUTS = {
     20: {
+        "questions": 20,
         "width": 1240, "height": 1754, "marker_center": 45,
         "option_x": [350, 495, 640, 785, 930], "section_offset": 0,
         "rows": 20, "row_start_y": 310, "row_gap": 67,
         "result_x": [1050],
     },
     30: {
+        "questions": 30,
         "width": 1500, "height": 1600, "marker_center": 50,
         "option_x": [430, 510, 590, 670, 750], "section_offset": 650,
         "rows": 15, "row_start_y": 330, "row_gap": 72,
@@ -30,95 +31,32 @@ LAYOUTS = {
 }
 
 
-def find_marker_centers(image):
-    """Dört köşe karesinin merkezlerini TL, TR, BR, BL sırasıyla döndürür."""
-    height, width = image.shape[:2]
+def check_key_length(form, question_count):
+    """Cevap anahtarının soru sayısı form tipine eşit değilse hata verir."""
+    expected = LAYOUTS[form]["questions"]
 
-    # Görüntüyü siyah-beyaz yap
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    _, binary = cv2.threshold(
-        gray, MARKER_THRESHOLD, 255, cv2.THRESH_BINARY_INV
-    )
-
-    # Dış konturları bul
-    contours, _ = cv2.findContours(
-        binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-    )
-
-    candidates = []
-
-    for contour in contours:
-        area = cv2.contourArea(contour)
-
-        # Görüntü boyutuna göre olası kare işaretleri filtrele
-        if not (width * height * 0.0001 <= area <= width * height * 0.003):
-            continue
-
-        perimeter = cv2.arcLength(contour, True)
-        if perimeter == 0:
-            continue
-
-        approx = cv2.approxPolyDP(contour, 0.04 * perimeter, True)
-
-        if len(approx) != 4:
-            continue
-
-        x, y, w, h = cv2.boundingRect(approx)
-        ratio = w / h
-
-        if 0.8 <= ratio <= 1.2:
-            # İlk ve son pikselin ortası (w / 2 yarım piksel kaydırır)
-            center_x = x + (w - 1) / 2
-            center_y = y + (h - 1) / 2
-            candidates.append((center_x, center_y))
-
-    # Dört görüntü köşesine en yakın kare adayını seç
-    corner_zones = {
-        "TL": (0, 0),
-        "TR": (width, 0),
-        "BR": (width, height),
-        "BL": (0, height),
-    }
-
-    selected = []
-
-    for name, (corner_x, corner_y) in corner_zones.items():
-        possible = []
-
-        for cx, cy in candidates:
-            near_x = (
-                cx < width * 0.3 if corner_x == 0 else cx > width * 0.7
-            )
-            near_y = (
-                cy < height * 0.3 if corner_y == 0 else cy > height * 0.7
-            )
-
-            if near_x and near_y:
-                possible.append((cx, cy))
-
-        if not possible:
-            raise ValueError(
-                f"{name} köşesinde kare işareti bulunamadı."
-            )
-
-        selected.append(min(
-            possible,
-            key=lambda p: (p[0] - corner_x) ** 2 + (p[1] - corner_y) ** 2
-        ))
-
-    return np.array(selected, dtype=np.float32)
+    if question_count != expected:
+        raise ValueError(
+            f"Cevap anahtarında {question_count} soru var; "
+            f"{expected} soruluk form için {expected} soru olmalı."
+        )
 
 
-def _marker_ratio(layout):
-    """Köşe işaretlerinin oluşturduğu dikdörtgenin en / boy oranı."""
-    margin = layout["marker_center"]
-    return (
-        (layout["width"] - 2 * margin) / (layout["height"] - 2 * margin)
-    )
+# Düzeltilmiş görüntüdeki köşe karelerinin kenar-boy (boy / en) oranı
+# 20 soruluk formda (1754 - 90) / (1240 - 90) = 1,447, 30 soruluk formda
+# (1600 - 100) / (1500 - 100) = 1,071'dir. Eğik çekimde oran büyür.
+# 55 gerçek fotoğrafta ölçülen aralıklar:
+#   30 soru: 1,066 - 1,313   (düz ve eğik)
+#   20 soru: 1,439 - 1,762   (düz ve eğik)
+# İki aralık arasındaki boşluğun ortası yaklaşık 1,37'dir; bundan küçükse
+# görüntü 30, büyükse 20 soruluk forma aittir. (Oranın tersini
+# kullanıp en yakın tasarım oranını seçmek eğik 30 soruluk fotoğrafların
+# 6'sından 5'ini yanlışlıkla 20 soruluk sayıyordu.)
+FORM_SHAPE_SPLIT = 1.37
 
 
 def _check_form_shape(points, form):
-    """Görseldeki işaret dizilimi başka bir forma daha çok benziyorsa durur."""
+    """Köşe dizilimi başka bir forma ait görünüyorsa hata verir."""
     top_left, top_right, bottom_right, bottom_left = points
 
     horizontal = (
@@ -129,29 +67,28 @@ def _check_form_shape(points, form):
         np.linalg.norm(bottom_left - top_left)
         + np.linalg.norm(bottom_right - top_right)
     )
-    ratio = horizontal / vertical
+    ratio = vertical / horizontal
+    looks_like = 30 if ratio < FORM_SHAPE_SPLIT else 20
 
-    closest = min(
-        LAYOUTS,
-        key=lambda f: abs(np.log(ratio / _marker_ratio(LAYOUTS[f])))
-    )
-
-    if closest != form:
+    if looks_like != form:
         raise ValueError(
             f"Görsel {form} soruluk forma benzemiyor; "
-            f"{closest} soruluk forma daha yakın."
+            f"{looks_like} soruluk forma daha yakın (boy/en oranı {ratio:.2f})."
         )
 
 
-def rectify(image, form):
-    """Formun perspektifini düzeltip standart boyuta getirir."""
+# Genel ad (run_exam.py gibi dış çağıranlar için); eski özel ad da kalır.
+check_form_shape = _check_form_shape
+
+
+def warp_to_form(image, points, form, border_mode=cv2.BORDER_CONSTANT):
+    """Dört köşe merkezini (TL, TR, BR, BL) standart form boyutuna oturtur.
+
+    points piksel merkezi koordinatlarında olmalıdır.
+    """
     layout = LAYOUTS[form]
     width, height = layout["width"], layout["height"]
     margin = layout["marker_center"]
-
-    # Kaynak noktaları: bulunan karelerin merkezleri
-    source_points = find_marker_centers(image)
-    _check_form_shape(source_points, form)
 
     # Hedef noktaları: standart formun dört köşesindeki işaret merkezleri
     target_points = np.array([
@@ -162,12 +99,29 @@ def rectify(image, form):
     ], dtype=np.float32)
 
     # Perspektif dönüşümünü hesapla
-    matrix = cv2.getPerspectiveTransform(source_points, target_points)
+    matrix = cv2.getPerspectiveTransform(
+        np.asarray(points, dtype=np.float32), target_points
+    )
 
     return cv2.warpPerspective(
         image, matrix, (width, height),
-        borderValue=(255, 255, 255)
+        borderMode=border_mode, borderValue=(255, 255, 255)
     )
+
+
+def rectify(image, form):
+    """Formun perspektifini düzeltip standart boyuta getirir.
+
+    Köşe bulunamazsa corners.CornersNotFound (bir ValueError) fırlatır.
+    """
+    import corners  # corners, omr.LAYOUTS'u kullandığı için burada içe aktarılır
+
+    result = corners.find_corners(image, form)
+    _check_form_shape(result.points, form)
+
+    # corners kare sınırının merkezini kenar koordinatında verir (x + w / 2);
+    # OpenCV piksel merkezi kullandığından yarım piksel çıkarılır.
+    return warp_to_form(result.image, result.points - 0.5, form)
 
 
 def _question_position(layout, question):

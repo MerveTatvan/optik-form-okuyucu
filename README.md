@@ -104,6 +104,20 @@ ogrenci_03.jpg   No: 20240103  D:26 Y: 8 B: 5 Cift: 1  PUAN: 65/100
 
 VS Code'da `F5` ile hazır **Demo** yapılandırması çalışır. Testler için `pytest` yazın.
 
+**İki form tipi.** Sistem iki farklı optik formu okur ve ikisi de aynı web arayüzünden, aynı puanlama, elle düzeltme, CSV/Excel ve soru analizi akışından geçer:
+
+| Form tipi (`--form` / web'de "Form tipi") | Form | Okuma yöntemi |
+|---|---|---|
+| `standart` (varsayılan) | Bu projenin 40 soruluk, öğrenci numaralı formu (`forms/bos_form.png`) | `omr/` paketi (aşağıdaki adımlar) |
+| `elif20`, `elif30`, `elif` (20/30 otomatik) | Elif'in 20 ve 30 soruluk formu | Elif Uyanık'ın gerçek telefon fotoğrafı yöntemi: köşe bulma, çözünürlük normalizasyonu, ızgara hizalama, gri skor ([`elif-calisma/`](elif-calisma/README.md)) |
+
+```bash
+# Elif'in formu: tek fotoğraf ya da klasör, 20/30 soru otomatik algılanır
+python main.py grade "elif-calisma/data/input/photos/gün ışığında-eğik" --form elif --key elif-calisma/answer_key.json
+```
+
+Elif'in yöntemi 56 gerçek iPhone fotoğrafında (gün ışığı, eğik açı, oda lambası, gölge) 1360 sorunun 1360'ını doğru okur; ana sisteme bağlandıktan sonra aynı sonuç `tests/test_elif_integration.py` içinde de denetlenir. 20/30 soruluk formlarda öğrenci numarası alanı yoktur; numara web arayüzündeki kâğıt sayfasından elle girilebilir. Cevap anahtarı metin ya da JSON olabilir; JSON için hem `data/answer_key.json` biçimi hem Elif'in `{"1": "A", "2": "C", ...}` biçimi kabul edilir.
+
 ---
 
 ## 3. Genel akış
@@ -422,7 +436,7 @@ Burada önemli nokta: **gerçek cevaplar bizde bilindiği için** programın oku
 pytest
 ```
 
-**63 testin 63'ü geçer.** Orijinal 30 test `tests/test_pipeline.py`, yeni özelliklerin 33 testi `tests/test_features.py` içindedir (form olmayan 5 farklı görsel türü, PDF/ZIP/çok sayfalı TIFF, anahtar formu okuma, şüpheli işaret, istatistik, Excel ve web arayüzünün uçtan uca akışı). Orijinal testler:
+**71 testin 71'i geçer.** Orijinal 30 test `tests/test_pipeline.py`, yeni özelliklerin 33 testi `tests/test_features.py`, Elif'in form okuyucusunun ana sisteme bağlanmasının 8 testi `tests/test_elif_integration.py` içindedir. Sonuncusu Elif'in kendi 44 testini (`elif-calisma/tests/`) de ayrı bir süreçte çalıştırır, yani `pytest` her iki sistemi birlikte denetler. Yeni özellik testleri form olmayan 5 farklı görsel türünü, PDF/ZIP/çok sayfalı TIFF girişini, anahtar formu okumayı, şüpheli işareti, istatistikleri, Excel'i ve web arayüzünün uçtan uca akışını kapsar. Orijinal testler:
 
 | Test | Ne yapar | Adet |
 |---|---|---|
@@ -515,6 +529,7 @@ optik-form-okuyucu/
 │   ├── grader.py            # Cevap anahtarı ve puanlama
 │   ├── visualize.py         # Renkli sonuç görseli
 │   ├── pipeline.py          # Uçtan uca akış
+│   ├── elif_form.py         # Elif'in 20/30 soruluk form okuyucusuna köprü
 │   ├── formgen.py           # Form üretimi, doldurma, sahte fotoğraf
 │   └── io.py                # Türkçe yol destekli imread / imwrite
 ├── data/answer_key.json     # Cevap anahtarı
@@ -524,6 +539,8 @@ optik-form-okuyucu/
 ├── models/                  # (yeni) İsteğe bağlı yolov8n.onnx (depoya eklenmez)
 ├── tests/test_pipeline.py   # 30 orijinal test
 ├── tests/test_features.py   # 33 yeni test
+├── tests/test_elif_integration.py  # Elif'in okuyucusu + onun 44 testi
+├── elif-calisma/            # Elif Uyanık'ın çalışması: src/, tests/, scripts/, 56 gerçek fotoğraf, results/, docs/
 ├── Dockerfile               # (yeni) Web arayüzü için kapsayıcı
 ├── docs/                    # README görselleri
 ├── .vscode/launch.json      # VS Code F5 yapılandırmaları
@@ -562,4 +579,4 @@ MIT
 
 ## Katkıda bulunanlar
 
-- **Elif Uyanık:** Projenin ilk sürümünde 20 ve 30 soruluk form şablonları, köşe işaretiyle perspektif düzeltme, boş ve çoklu işaret tespiti ile puanlama akışını geliştirdi. Bu çalışma commit geçmişiyle birlikte [`elif-calisma/`](elif-calisma/) klasöründe yer alıyor.
+- **Elif Uyanık:** 20 ve 30 soruluk form şablonları, köşe işaretiyle perspektif düzeltme, boş ve çoklu işaret tespiti ve puanlama akışını; ardından gerçek telefon fotoğrafları için köşe bulma, ızgara hizalama ve gri skorla okuma yöntemini, 56 fotoğraflık veri setini, değerlendirme betiklerini (karışıklık matrisi, F1, bırak-bir-formu-çıkar doğrulaması, SVM/Random Forest karşılaştırması) geliştirdi. Bu çalışma commit geçmişiyle birlikte [`elif-calisma/`](elif-calisma/README.md) klasöründe yer alıyor ve web arayüzünde "20/30 soruluk form" seçeneğiyle kullanılıyor.

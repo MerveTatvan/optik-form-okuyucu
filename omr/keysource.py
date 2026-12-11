@@ -37,7 +37,14 @@ def answers_from_json(data: bytes) -> tuple:
         obj = json.loads(data.decode("utf-8-sig"))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         raise ValueError(f"JSON cevap anahtarı okunamadı: {e}")
-    if "answers" not in obj:
+    if isinstance(obj, dict) and obj and "answers" not in obj and all(str(k).strip().isdigit() for k in obj):
+        # Elif'in 20/30 soruluk form anahtarı biçimi: {"1": "A", "2": "C", ...}
+        nums = sorted(int(k) for k in obj)
+        if nums != list(range(1, len(nums) + 1)):
+            raise ValueError("JSON cevap anahtarında soru numaraları 1'den başlayıp ardışık olmalı.")
+        by_num = {int(k): v for k, v in obj.items()}
+        return [str(by_num[n]).strip().upper() for n in nums], {}
+    if not isinstance(obj, dict) or "answers" not in obj:
         raise ValueError("JSON dosyasında 'answers' alanı yok.")
     ans = obj["answers"]
     answers = parse_key_text(ans) if isinstance(ans, str) else [str(a).strip().upper() for a in ans]

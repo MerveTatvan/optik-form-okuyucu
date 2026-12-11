@@ -1,0 +1,9 @@
+form,S1,S2,S3,S4,S5,S6,S7,S8,S9,S10,S11,S12,S13,S14,S15,S16,S17,S18,S19,S20
+20A,A,C,B,D,E,A,B,C,D,E,A,B,C,D,E,A,C,B,E,D
+20B,A,C,A,D,E,A,B,E,D,E,A,D,C,D,E,A,A,B,E,D
+20C,A,C,B,E,A,B,C,C,-,E,A,B,-,D,E,A,C,-,E,D
+20D,A,B+C,B,D,E,A,B,C,D+E,E,A,B,C,D,A+E,A,C,B,E,D
+20E,A,C,B,C,E,A,B,C,D,E,A,B,C,D,E,A,C,B,E,D
+20F,A,C,B,D,E,A,B,C,D,E,A,B,C,D,E,A,C,B,D,E
+20G,A,-,B,C+D,E,-,B,C,A,E,A+B,B,C,B,E,A,C,B,A,D
+20H,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-

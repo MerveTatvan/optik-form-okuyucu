@@ -57,11 +57,20 @@
     });
   }
 
+  // Form tipi değişince seçili dosyaları o forma göre yeniden denetle
+  const formType = document.getElementById("formType");
+  const sheetsInput = document.getElementById("sheets");
+  if (formType && sheetsInput) formType.addEventListener("change", () => {
+    if (sheetsInput.files.length) sheetsInput.dispatchEvent(new Event("change"));
+  });
+
   // Aynı anda en fazla 3 doğrulama isteği
   let active = 0; const queue = [];
   function validate(file, li, name, badge) {
     queue.push(() => {
       const fd = new FormData(); fd.append("file", file);
+      const ft = document.getElementById("formType");
+      if (ft) fd.append("form_type", ft.value);
       return fetch("/api/validate", { method: "POST", body: fd })
         .then(r => r.json())
         .then(res => {
