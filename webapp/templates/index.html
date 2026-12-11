@@ -18,7 +18,9 @@
           {% for value, label in FORM_TYPES.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
         </select>
       </label>
-      <p class="hint">20/30 soruluk formlar Elif'in gerçek telefon fotoğrafı yöntemiyle okunur (köşe bulma, ızgara hizalama, gri skor).
+      <p class="hint"><b>Otomatik algıla</b> her kâğıtta önce 40 soruluk standart formu, sonra 20/30 soruluk formu dener;
+        hiçbirine uymayan fotoğraflar "uygun bir optik form değil" diye reddedilir.
+        20/30 soruluk formlar Elif'in gerçek telefon fotoğrafı yöntemiyle okunur (köşe bulma, ızgara hizalama, gri skor).
         Bu formlarda öğrenci numarası alanı yoktur; koyuluk eşiği ve işaret oranı ayarları yalnızca standart formda kullanılır.</p>
       <label class="field">Sınav adı
         <input type="text" name="exam_name" placeholder="ör. 10-A Matematik 1. Yazılı" maxlength="120">
@@ -88,7 +90,9 @@
   </div>
   <div class="actions">
     <button class="btn primary" type="submit" id="submitBtn">Puanla</button>
-    <a class="btn" href="{{ url_for('blank_pdf') }}">Yazdırılacak boş formu indir</a>
+    <a class="btn" href="{{ url_for('blank_pdf') }}">Boş form PDF (40 soru)</a>
+    <a class="btn" href="{{ url_for('blank_pdf_n', n=20) }}">Boş form PDF (20 soru)</a>
+    <a class="btn" href="{{ url_for('blank_pdf_n', n=30) }}">Boş form PDF (30 soru)</a>
   </div>
 </form>
 

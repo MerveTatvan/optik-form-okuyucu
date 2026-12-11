@@ -118,6 +118,40 @@ python main.py grade "elif-calisma/data/input/photos/gün ışığında-eğik" -
 
 Elif'in yöntemi 56 gerçek iPhone fotoğrafında (gün ışığı, eğik açı, oda lambası, gölge) 1360 sorunun 1360'ını doğru okur; ana sisteme bağlandıktan sonra aynı sonuç `tests/test_elif_integration.py` içinde de denetlenir. 20/30 soruluk formlarda öğrenci numarası alanı yoktur; numara web arayüzündeki kâğıt sayfasından elle girilebilir. Cevap anahtarı metin ya da JSON olabilir; JSON için hem `data/answer_key.json` biçimi hem Elif'in `{"1": "A", "2": "C", ...}` biçimi kabul edilir.
 
+**Otomatik algılama (`--form otomatik`, web'de varsayılan, telefonda her zaman).** Her kâğıtta önce 40 soruluk standart form, o tutmazsa 20/30 soruluk form denenir; ikisine de uymayan fotoğraf **"Bu fotoğraf uygun bir optik form değil"** mesajıyla reddedilir. Elif'in köşe bulucusu yalnızca dört kare aradığı için, köşelerinde kare olan rastgele bir sayfayı da form sanabiliyordu; bu yüzden hizalanan ızgarada basılı balon halkalarının en az %70'inin bulunması şartı eklendi (59 gerçek fotoğrafta en düşük oran %89, yapay tuzak sayfalarda en yüksek %33). Ayrıntı ve testler: `omr/elif_form.py` (`template_score`), `tests/test_demo_auto.py`.
+
+**Boş formlar (yazdırmak için A4 PDF):** `/form/bos_form_40.pdf`, `/form/bos_form_20.pdf`, `/form/bos_form_30.pdf` (web ana sayfasında ve telefon ekranının altında bağlantıları var).
+
+### Sınıf demosu: telefondan kullanım
+
+```bash
+python main.py web --host 0.0.0.0 --port 8000
+```
+
+macOS'ta 5000 numaralı port AirPlay Alıcısı tarafından kullanıldığı için 8000 önerilir. Terminal, telefonda açılacak adresi yazar (ör. `http://192.168.1.105:8000/mobil`). Telefon ile Mac aynı Wi-Fi'de olmalı. Kamera düğmesi tarayıcının dosya seçicisini açtığı için HTTPS gerekmez. Telefon ekranında fotoğraf çekilir, galeriden seçilir ya da **PDF** yüklenir (çok sayfalı PDF'te her sayfa ayrı kâğıt olarak puanlanır).
+
+Telefon ekranının özellikleri:
+
+| Özellik | Nasıl çalışır |
+|---|---|
+| **Sesli sonuç** | Okunan kâğıdın puanı ve doğru/yanlış/boş sayısı Türkçe sesle söylenir (tarayıcının konuşma sentezi). |
+| **Toplu mod** | Galeriden ya da PDF'ten birden çok dosya seçilir, hepsi sırayla okunur. Kâğıtlar sunucuda aynı sınıf listesine eklenir; Excel raporu ve bilgisayardaki sonuç sayfası tüm sınıfı gösterir. |
+| **Sınıf özeti** | Kâğıt sayısı, ortalama, medyan, en yüksek/en düşük, geçen sayısı ve not dağılımı grafiği. |
+| **Soru analizi** | En çok yanlış yapılan 5 soru (en çok seçilen yanlış şıkla) ve her sorunun bilen yüzdesi. |
+| **Paylaşma** | Sonuç görseli, Excel ya da CSV telefonun paylaş menüsüyle (WhatsApp, e-posta...) gönderilir. Sayfa http ile açıldıysa tarayıcı dosya paylaşımına izin vermez; o zaman WhatsApp/e-posta bağlantıları ve indirme düğmesi çıkar. |
+| **QR'lı form** | Sınav tanımlanır, 40/20/30 soruluk boş forma QR kod basılır (`/form/sinav/<kimlik>.pdf`). Kâğıt okunurken QR kod çözülür; anahtar, form tipi ve sınav adı kendiliğinden seçilir. QR kodda **cevap anahtarı yoktur** (öğrenci okutsa cevapları görmesin diye), yalnızca sınavın kimliği vardır; anahtar bilgisayarda (`web_data/exams.json`) ve telefonda saklanır. |
+| **İnternetsiz** | Projenin Python kodu telefonda Pyodide (WebAssembly) ile, bir Web Worker içinde çalışır (`omr/offline.py`, `webapp/static/offline-worker.js`). Bilgisayardakiyle aynı kod olduğu için sonuçlar birebir aynıdır. İlk açılışta ~25 MB (Python, NumPy, OpenCV) indirilir. |
+
+Bilgisayar olmadan kullanmak için telefon ekranının statik kopyası üretilebilir:
+
+```bash
+python main.py build-mobile --out site
+```
+
+`site/` klasörü bir https adresinde (ör. GitHub Pages) yayınlanınca, ilk açılıştan sonra service worker her şeyi telefona kaydeder ve uygulama internet olmadan da çalışır. Statik kopyada anahtar formunu fotoğraftan okuma ve Excel raporu yoktur (CSV ve paylaşım vardır).
+
+Telefonda dosya paylaşımı için sunucu `--https` ile de başlatılabilir (kendinden imzalı sertifika, `openssl` gerekir); telefon ilk açılışta güvenlik uyarısı verir, "Ayrıntılar > Bu web sitesini ziyaret et" ile geçilir.
+
 ---
 
 ## 3. Genel akış

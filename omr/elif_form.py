@@ -27,7 +27,9 @@ ELIF_SRC = Path(__file__).resolve().parent.parent / "elif-calisma" / "src"
 
 # Form tipi kimlikleri (komut satırı, web arayüzü ve job.json aynı değerleri kullanır)
 STANDARD = "standart"
+AUTO = "otomatik"
 FORM_TYPES = {
+    AUTO: "Otomatik algıla (40, 20 ya da 30 soruluk)",
     STANDARD: "Standart form (40 soru, öğrenci numaralı)",
     "elif20": "20 soruluk form (gerçek telefon fotoğrafı)",
     "elif30": "30 soruluk form (gerçek telefon fotoğrafı)",
@@ -35,6 +37,14 @@ FORM_TYPES = {
 }
 _SIZES = {"elif20": (20,), "elif30": (30,), "elif": (20, 30)}
 _MODULE_NAMES = ("omr", "corners", "bubbles")
+
+# Balon şablonu denetimi: Elif'in köşe bulucusu yalnızca dört kare arar; dört köşesinde kare
+# olan herhangi bir kâğıt (ör. rastgele daireler çizilmiş bir sayfa) da "form" sanılabilirdi.
+# Hizalanmış ızgaradaki her balonun basılı halkası, hemen dışındaki halkadan RING_CONTRAST
+# kadar koyu olmalı. 59 gerçek fotoğrafta bu oran en az 0,89; dört köşe karesi + rastgele
+# daire/yazı içeren yapay sayfalarda en çok 0,33 çıktı. Eşik ikisinin arasında.
+TEMPLATE_MIN = 0.70
+RING_CONTRAST = 25
 
 _lock = threading.Lock()
 _modules = None
@@ -50,6 +60,16 @@ def is_elif(form_type) -> bool:
 
 def max_questions(form_type) -> int:
     return max(_SIZES[form_type]) if is_elif(form_type) else L.NUM_QUESTIONS
+
+
+def template_score(rectified, centers) -> float:
+    """Hizalanmış ızgarada basılı balon halkası bulunan balonların oranı (0-1)."""
+    bubbles = _load()["bubbles"]
+    form = len(centers)
+    gray = cv2.cvtColor(rectified, cv2.COLOR_BGR2GRAY) if rectified.ndim == 3 else rectified
+    dark = bubbles._dark_map(gray, 1.5)
+    contrast = bubbles._ring_contrast(dark, np.asarray(centers, np.float32), bubbles.RING_RADIUS[form])
+    return float((contrast > RING_CONTRAST).mean())
 
 
 def _load():
@@ -90,9 +110,14 @@ def read_elif_form(image, form_type: str):
     for form in _SIZES[form_type]:
         try:
             photo = _try_read(image, form)
-            break
         except ValueError as e:      # CornersNotFound da ValueError alt sınıfı
             errors.append(f"{form} soru: {e}")
+            continue
+        score = template_score(photo.rectified, photo.centers)
+        if score >= TEMPLATE_MIN:
+            break
+        errors.append(f"{form} soru: köşe kareleri bulundu ama balonların yalnızca %{score * 100:.0f}'i "
+                      "beklenen yerde")
     else:
         raise ElifFormError("Fotoğraf 20/30 soruluk forma uymadı. " + " | ".join(errors))
 

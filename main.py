@@ -8,6 +8,8 @@
     python main.py grade foto.jpeg --form elif --key elif-calisma/answer_key.json   # 20/30 soruluk form
     python main.py validate foto.jpg                   # görüntü optik form mu?
     python main.py web                                 # web arayüzünü başlatır (http://127.0.0.1:5000)
+    python main.py web --host 0.0.0.0 --port 8000      # aynı Wi-Fi'deki telefondan: http://<ip>:8000/mobil
+    python main.py build-mobile --out site             # telefon ekranının sunucusuz (internetsiz) kopyası
 """
 import argparse
 import sys
@@ -141,17 +143,45 @@ def _lan_ip():
         return None
 
 
+def _self_signed_cert(ip):
+    """--https için kendinden imzalı sertifika (web_data/cert). openssl komutu gerekir (macOS/Linux'ta var)."""
+    import subprocess
+    d = ROOT / "web_data" / "cert"
+    d.mkdir(parents=True, exist_ok=True)
+    cert, key = d / "cert.pem", d / "key.pem"
+    marker = d / "ip.txt"
+    if not (cert.exists() and key.exists() and marker.exists() and marker.read_text() == str(ip)):
+        san = "DNS:localhost,IP:127.0.0.1" + (f",IP:{ip}" if ip else "")
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "365",
+                        "-keyout", str(key), "-out", str(cert), "-subj", "/CN=Optik Form Okuyucu",
+                        "-addext", f"subjectAltName={san}"], check=True, capture_output=True)
+        marker.write_text(str(ip))
+    return str(cert), str(key)
+
+
 def cmd_web(args):
     from webapp import create_app
     app = create_app()
-    print(f"Web arayüzü: http://{args.host}:{args.port}  (durdurmak için Ctrl+C)")
-    if args.host in ("0.0.0.0", "::"):
-        ip = _lan_ip()
-        if ip:
-            print(f"Telefondan (aynı Wi-Fi): http://{ip}:{args.port}/mobil")
-    else:
+    scheme = "https" if args.https else "http"
+    ip = _lan_ip() if args.host in ("0.0.0.0", "::") else None
+    print(f"Web arayüzü: {scheme}://{'localhost' if args.host in ('0.0.0.0', '::') else args.host}:{args.port}"
+          "  (durdurmak için Ctrl+C)")
+    if ip:
+        print(f"Telefondan (aynı Wi-Fi): {scheme}://{ip}:{args.port}/mobil")
+        if args.https:
+            print("  Telefon 'bağlantı gizli değil' uyarısı verirse: Ayrıntılar > Bu web sitesini ziyaret et.")
+    elif args.host not in ("0.0.0.0", "::"):
         print(f"Telefondan açmak için: python main.py web --host 0.0.0.0 --port {args.port}")
-    app.run(host=args.host, port=args.port, debug=args.debug)
+    ssl = _self_signed_cert(ip) if args.https else None
+    app.run(host=args.host, port=args.port, debug=args.debug, ssl_context=ssl)
+
+
+def cmd_build_mobile(args):
+    from webapp.static_build import build
+    out = build(Path(args.out))
+    print(f"Statik telefon uygulaması hazır: {out}")
+    print("Bir https adresinde yayınlayın (ör. GitHub Pages). İlk açılıştan sonra internetsiz çalışır.")
+    print(f"Denemek için: python -m http.server 8080 --directory {out}  ->  http://localhost:8080")
 
 
 def build_parser():
@@ -191,7 +221,13 @@ def build_parser():
     w.add_argument("--host", default="127.0.0.1", help="Aynı ağdaki telefondan erişim için 0.0.0.0")
     w.add_argument("--port", type=int, default=5000)
     w.add_argument("--debug", action="store_true")
+    w.add_argument("--https", action="store_true",
+                   help="Kendinden imzalı sertifikayla https (telefonda dosya paylaşımı ve internetsiz önbellek için)")
     w.set_defaults(func=cmd_web)
+
+    b = sub.add_parser("build-mobile", help="Telefon ekranının sunucusuz (internetsiz) statik kopyasını üret")
+    b.add_argument("--out", default="site")
+    b.set_defaults(func=cmd_build_mobile)
     return ap
 
 

@@ -21,11 +21,14 @@ from omr.batch import process_pages
 from omr.detector import load_default_detector
 from omr.documents import SUPPORTED_EXTS, load_bytes
 from omr.export import to_csv, to_xlsx
-from omr.formgen import blank_form_pdf
+from omr.formgen import blank_form_pdf, elif_blank_pdf
 from omr.grader import CANCELLED, parse_key_text
 from omr.keysource import answers_from_json, answers_from_key_sheet, build_key
 from omr.reader import ReaderParams
 from omr.validator import validate_form
+from omr import qrform
+
+from omr.grader import key_to_dict
 
 from .jobs import JobStore, key_of, rebuild_sheets
 
@@ -54,8 +57,10 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
         TESTING=testing,
     )
     store = JobStore(data_dir or os.environ.get("OMR_DATA_DIR") or ROOT / "web_data")
+    exams = qrform.ExamStore(store.root / "exams.json")
     detector = load_default_detector()
     app.extensions["omr_store"] = store
+    app.extensions["omr_exams"] = exams
 
     @app.template_filter("pct")
     def pct(v):
@@ -155,11 +160,25 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
     def blank_pdf():
         return _download(blank_form_pdf(), "bos_optik_form.pdf", "application/pdf")
 
+    @app.get("/form/bos_form_<int:n>.pdf")
+    def blank_pdf_n(n):
+        """40 (standart), 20 ve 30 soruluk boş formlar; yazdırıp demo için doldurulabilir."""
+        if n == L.NUM_QUESTIONS:
+            return blank_pdf()
+        if n not in (20, 30):
+            abort(404)
+        return _download(elif_blank_pdf(n), f"bos_optik_form_{n}_soru.pdf", "application/pdf")
+
     # ------------------------------------------------------------------ mobil (telefon kamerası)
     @app.get("/mobil")
     def mobile():
         """Telefonda kamerayla çekip anında puanlama ekranı (ana ekrana eklenebilir web uygulaması)."""
         return render_template("mobile.html")
+
+    @app.get("/offline/omr.zip")
+    def offline_bundle():
+        """İnternetsiz mod için okuyucunun Python kodu (telefonda Pyodide ile çalışır)."""
+        return Response(offline_zip(), mimetype="application/zip", headers={"Cache-Control": "no-cache"})
 
     @app.get("/manifest.webmanifest")
     def manifest():
@@ -186,6 +205,22 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
         for page in load_bytes(f.read(), Path(f.filename).name):
             if page.image is None:
                 out.append({"page": page.name, "is_form": False, "verdict": "error", "message": page.error})
+                continue
+            if form_type == elif_form.AUTO:
+                v = validate_form(page.image, detector)
+                if v.is_form:
+                    d = v.to_dict()
+                    d.update(page=page.name, message="40 soruluk standart form")
+                    out.append(d)
+                    continue
+                try:
+                    _, _, centers = elif_form.read_elif_form(page.image, "elif")
+                    out.append({"page": page.name, "is_form": True, "verdict": "form",
+                                "message": f"{len(centers)} soruluk form"})
+                except elif_form.ElifFormError:
+                    d = v.to_dict()
+                    d.update(page=page.name, message="Bu fotoğraf uygun bir optik form değil. " + v.message)
+                    out.append(d)
                 continue
             if elif_form.is_elif(form_type):
                 try:
@@ -215,25 +250,107 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
 
     @app.post("/api/grade")
     def api_grade():
-        """Programatik kullanım: form alanları web formuyla aynı, sonuç JSON döner."""
-        try:
-            key, key_warnings, settings = _key_from_request()
-        except ValueError as e:
-            return jsonify(error=str(e)), 400
+        """Programatik kullanım: form alanları web formuyla aynı, sonuç JSON döner.
+
+        Ek alanlar (telefon ekranı kullanır):
+            job_id  : verilirse ve anahtar aynıysa kâğıtlar bu işe EKLENİR (toplu çekim, sınıf listesi).
+            exam_id : telefonda seçili QR'lı sınav; kâğıttaki QR başka sınavı gösterirse uyarı verilir.
+            Anahtar boş gönderilirse kâğıttaki QR koddan sınav (anahtar, form tipi, ad) bulunur.
+        """
         pages = []
         for f in request.files.getlist("sheets"):
             if f and f.filename:
                 pages += list(load_bytes(f.read(), Path(f.filename).name))
         if not pages:
             return jsonify(error="Optik form dosyası yok"), 400
+        qrs = [qrform.decode_qr(p.image) if p.image is not None else None for p in pages]
+        exam = exams.get(request.form.get("exam_id", ""))
+        from_qr = False
+        if not request.form.get("key_text", "").strip() and request.form.get("key_mode", "text") == "text":
+            exam = next((exams.get(q["id"]) for q in qrs if q and exams.get(q["id"])), None)
+            if exam is None:
+                msg = ("Cevap anahtarı girilmedi ve kâğıtta bu bilgisayarda kayıtlı bir sınavın QR kodu bulunamadı."
+                       if any(qrs) else "Cevap anahtarı girilmedi ve kâğıtta QR kod bulunamadı.")
+                return jsonify(error=msg), 400
+            from_qr = True
+        try:
+            key, key_warnings, settings = _key_from_request(exam if from_qr else None)
+        except ValueError as e:
+            return jsonify(error=str(e)), 400
         params = ReaderParams(dark_level=int(settings["dark_level"]), mark_ratio=settings["mark_ratio"])
         sheets = process_pages(pages, key, params, detector, settings["form_type"])
-        job_id = store.create(key, settings, sheets, key_warnings)
+        for sheet, q in zip(sheets, qrs):
+            if q and exam and q["id"] != exam.id:
+                other = exams.get(q["id"])
+                sheet.warnings.append(f"Bu kâğıdın QR kodu başka bir sınava ait: {other.name if other else q['name']}. "
+                                      "Doğru cevap anahtarıyla okunduğundan emin olun.")
+        job_id, new_idx = request.form.get("job_id", ""), None
+        old = store.load(job_id) if job_id else None
+        if old is not None and old["key"] == key_to_dict(key):
+            new_idx = store.append(job_id, sheets)
+        else:
+            job_id = store.create(key, settings, sheets, key_warnings)
+            new_idx = list(range(len(sheets)))
         data = store.load(job_id)
-        _, sheets, stats = rebuild_sheets(data)
-        payload = _api_payload(data, sheets, stats)
+        _, all_sheets, stats = rebuild_sheets(data)
+        payload = _api_payload(data, all_sheets, stats)
+        payload["new"] = new_idx
+        for i, q in zip(new_idx, qrs):
+            payload["sheets"][i]["qr"] = q
+        payload["exam"] = _exam_json(exam) if exam else None
         payload["results_url"] = url_for("results", job_id=job_id, _external=True)
         return jsonify(payload)
+
+    # ------------------------------------------------------------------ QR'lı sınavlar
+    @app.post("/api/exam")
+    def api_exam_create():
+        """Sınav tanımla: QR'lı boş form PDF'i ve sınav kimliği döner."""
+        form = request.form
+        ft = form.get("form_type", elif_form.STANDARD)
+        try:
+            key = parse_key_text(form.get("key_text", ""))
+            if not key:
+                raise ValueError("Cevap anahtarı boş.")
+            exam = exams.create(form.get("exam_name", ""), ft, "".join(key),
+                                _float(form.get("wrong_penalty"), 0.0, 0, 1))
+        except ValueError as e:
+            return jsonify(error=str(e)), 400
+        return jsonify(exam=_exam_json(exam))
+
+    @app.get("/api/exam/<exam_id>")
+    def api_exam_get(exam_id):
+        exam = exams.get(exam_id)
+        return jsonify(exam=_exam_json(exam)) if exam else (jsonify(error="Sınav bulunamadı."), 404)
+
+    @app.post("/api/qr")
+    def api_qr():
+        """Fotoğraftaki QR kodu çözer ve sınavı (anahtar dahil) döndürür: telefonda 'QR'lı formu okut'."""
+        f = request.files.get("file")
+        if not f or not f.filename:
+            return jsonify(error="Dosya yok"), 400
+        for page in load_bytes(f.read(), Path(f.filename).name):
+            q = qrform.decode_qr(page.image) if page.image is not None else None
+            if q:
+                exam = exams.get(q["id"])
+                if exam is None:
+                    return jsonify(error=f"QR kod okundu ({q['name'] or q['id']}) ama bu sınav bu bilgisayarda "
+                                         "kayıtlı değil.", qr=q), 404
+                return jsonify(exam=_exam_json(exam))
+        return jsonify(error="Fotoğrafta QR kod bulunamadı. QR kod net ve kadrajın içinde olsun."), 422
+
+    @app.get("/form/sinav/<exam_id>.pdf")
+    def exam_pdf(exam_id):
+        exam = exams.get(exam_id)
+        if exam is None:
+            abort(404)
+        name = "".join(c if c.isalnum() else "_" for c in qrform.ascii_text(exam.name))[:40] or "sinav"
+        return _download(qrform.qr_form_pdf(exam), f"{name}_qr_form.pdf", "application/pdf")
+
+    def _exam_json(exam):
+        d = exam.to_dict()
+        d["n"] = qrform.FORM_SIZES[exam.form_type]
+        d["pdf_url"] = url_for("exam_pdf", exam_id=exam.id)
+        return d
 
     @app.errorhandler(413)
     def too_large(_):
@@ -251,8 +368,12 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
         ft = form.get("form_type", elif_form.STANDARD)
         return ft if ft in elif_form.FORM_TYPES else elif_form.STANDARD
 
-    def _key_from_request():
+    def _key_from_request(exam=None):
         form = request.form
+        if exam is not None:            # anahtar kâğıttaki QR koddan
+            form = {**form.to_dict(), "key_mode": "text", "key_text": exam.key, "form_type": exam.form_type,
+                    "exam_name": form.get("exam_name") or exam.name,
+                    "wrong_penalty": form.get("wrong_penalty") or str(exam.wrong_penalty)}
         mode = form.get("key_mode", "text")
         form_type = _form_type(form)
         max_q = elif_form.max_questions(form_type)
@@ -296,6 +417,21 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
         return key, warnings, settings
 
     return app
+
+
+def offline_zip() -> bytes:
+    """omr/ paketi, Elif'in okuyucusu ve QR'lı form için boş form görselleri: telefonda çalışacak kod."""
+    import io as _io
+    import zipfile
+    files = sorted((ROOT / "omr").glob("*.py"))
+    files += [ROOT / "elif-calisma" / "src" / f"{m}.py" for m in ("omr", "corners", "bubbles")]
+    from omr.formgen import ELIF_BLANKS
+    files += list(ELIF_BLANKS.values())
+    buf = _io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in files:
+            z.write(f, f.relative_to(ROOT).as_posix())
+    return buf.getvalue()
 
 
 def _download(data: bytes, filename: str, mimetype: str) -> Response:
