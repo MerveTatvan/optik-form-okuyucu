@@ -14,12 +14,14 @@
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='mobile.css') }}">
+  {% if static_build %}<script>window.OFO_STATIC = true;</script>{% endif %}
 </head>
 <body class="m">
   <header class="m-top">
     <div class="m-brand">
       <svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="9" r="2.6" fill="currentColor"/><circle cx="13" cy="9" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="18" cy="9" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="13" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="18" cy="17" r="2.6" fill="currentColor"/></svg>
       <span>Optik Form</span>
+      <span class="m-mode" id="modeBadge" hidden>internetsiz</span>
     </div>
     <button class="m-chip" id="examChip" type="button" aria-controls="setup">Sınav: <b id="examName">—</b></button>
   </header>
@@ -28,6 +30,11 @@
     <!-- 1) Sınav ayarları -->
     <section class="m-card" id="setup">
       <h2>Sınav ayarları</h2>
+      <label class="btn m-btn-qr m-file">
+        <input type="file" accept="image/*" capture="environment" id="qrPhoto">
+        ▦ QR'lı formu okut, sınav kendiliğinden gelsin
+      </label>
+      <div class="m-or"><span>ya da elle girin</span></div>
       <label class="field">Sınav adı
         <input type="text" id="exam" maxlength="120" placeholder="ör. 10-A Matematik">
       </label>
@@ -35,12 +42,11 @@
         <textarea id="key" rows="3" autocapitalize="characters" autocomplete="off" spellcheck="false"
                   placeholder="ABCDEABCDE…  ya da  1-A 2-B 3-C"></textarea>
       </label>
-      <p class="hint"><span id="keyCount"></span> A–E harfleri, iptal soru için X.</p>
+      <p class="hint"><span id="keyCount"></span> A–E harfleri, iptal soru için X. Boş bırakırsanız anahtar QR'lı kâğıttan okunur.</p>
       <label class="btn m-btn-ghost m-file">
         <input type="file" accept="image/*" capture="environment" id="keyPhoto">
         📷 Anahtar formunu çekerek doldur
       </label>
-      <p class="hint">Doğru cevapları boş bir forma işaretleyip fotoğrafını çekin, anahtar kendiliğinden yazılır.</p>
       <label class="field">Yanlış cezası
         <select id="penalty">
           <option value="0">Yok</option>
@@ -48,6 +54,26 @@
           <option value="0.3333">3 yanlış 1 doğruyu götürür</option>
         </select>
       </label>
+      <label class="m-switch"><input type="checkbox" id="voice" checked> <span>🔊 Sonucu sesli söyle</span></label>
+      <label class="m-switch"><input type="checkbox" id="batch"> <span>⚡ Toplu mod: kısa sonuç göster, hemen sıradakine geç</span></label>
+      <label class="m-switch" id="offlineRow"><input type="checkbox" id="offline"> <span>📴 İnternetsiz: kâğıdı telefonda oku (bilgisayar gerekmez)</span></label>
+      <p class="hint" id="offlineInfo" hidden></p>
+
+      <details class="m-qrmake" id="qrMake">
+        <summary>QR'lı boş form oluştur (PDF)</summary>
+        <p class="hint">Sınav adı ve anahtar yukarıdan alınır. QR kodda anahtar yoktur, yalnızca sınavın kimliği vardır;
+          öğrenciler QR'ı okutsa bile cevapları göremez.</p>
+        <label class="field">Form
+          <select id="qrType">
+            <option value="standart">40 soruluk standart form (öğrenci numaralı)</option>
+            <option value="elif20">20 soruluk form</option>
+            <option value="elif30">30 soruluk form</option>
+          </select>
+        </label>
+        <button class="btn m-wide" id="qrCreate" type="button">QR'lı formu oluştur</button>
+        <div id="qrOut"></div>
+      </details>
+
       <div class="m-msg" id="setupMsg" hidden></div>
       <button class="btn primary m-wide" id="saveSetup" type="button">Kaydet ve kâğıt okumaya başla</button>
     </section>
@@ -60,37 +86,47 @@
         <span class="m-shutter-text">Optik formu çek</span>
         <span class="m-shutter-hint">Formun dört köşesi görünsün, gölge düşmesin</span>
       </label>
-      <label class="m-link">
-        <input type="file" accept="image/*" id="gallery">
-        ya da galeriden seç
-      </label>
-      <label class="m-link">
-        <input type="file" accept="application/pdf,.pdf" id="pdf">
-        ya da PDF yükle (taranmış formlar, çok sayfalı olabilir)
-      </label>
-      <p class="hint m-center">40, 20 ve 30 soruluk formlar kendiliğinden tanınır.</p>
+      <div class="m-pick">
+        <label class="btn"><input type="file" accept="image/*" id="gallery" multiple> 🖼 Galeriden seç</label>
+        <label class="btn"><input type="file" accept="application/pdf,.pdf" id="pdf" multiple> 📄 PDF ekle</label>
+      </div>
+      <p class="hint m-center">Galeriden ve PDF'ten birden çok dosya seçebilirsiniz; hepsi sırayla okunup listeye eklenir.
+        40, 20 ve 30 soruluk formlar kendiliğinden tanınır.</p>
     </section>
 
     <!-- 3) Sonuç -->
     <section class="m-result" id="result" hidden aria-live="polite"></section>
 
-    <!-- 4) Oturum listesi -->
+    <!-- 4) Sınıf -->
     <section class="m-card" id="session" hidden>
       <div class="m-row">
-        <h2>Okunan kâğıtlar <span class="muted" id="sessCount"></span></h2>
+        <h2>Sınıf <span class="muted" id="sessCount"></span></h2>
         <span class="m-avg" id="sessAvg"></span>
       </div>
-      <ul class="m-list" id="sessList"></ul>
+      <div class="m-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="list" aria-selected="true">Liste</button>
+        <button type="button" role="tab" data-tab="summary" aria-selected="false">Özet</button>
+        <button type="button" role="tab" data-tab="questions" aria-selected="false">Sorular</button>
+      </div>
+      <div data-panel="list"><ul class="m-list" id="sessList"></ul></div>
+      <div data-panel="summary" hidden id="summaryPanel"></div>
+      <div data-panel="questions" hidden id="questionsPanel"></div>
       <div class="m-actions">
-        <button class="btn" id="csvBtn" type="button">CSV indir</button>
+        <button class="btn" id="shareClassBtn" type="button">📤 Paylaş</button>
+        <button class="btn" id="xlsxBtn" type="button">Excel</button>
+        <button class="btn" id="csvBtn" type="button">CSV</button>
+      </div>
+      <div class="m-actions">
+        <a class="btn" id="openDesk" href="#" target="_blank" rel="noopener" hidden>Bilgisayarda aç</a>
         <button class="btn" id="clearBtn" type="button">Listeyi temizle</button>
       </div>
     </section>
 
-    <p class="m-foot"><a href="{{ url_for('index') }}">Bilgisayar görünümü</a> · Boş form PDF: <a href="{{ url_for('blank_pdf') }}">40</a> · <a href="{{ url_for('blank_pdf_n', n=20) }}">20</a> · <a href="{{ url_for('blank_pdf_n', n=30) }}">30 soru</a></p>
+    <p class="m-foot">{% if not static_build %}<a href="{{ url_for('index') }}">Bilgisayar görünümü</a> · {% endif %}Boş form PDF: <a href="{{ url_for('blank_pdf') }}">40</a> · <a href="{{ url_for('blank_pdf_n', n=20) }}">20</a> · <a href="{{ url_for('blank_pdf_n', n=30) }}">30 soru</a></p>
   </main>
 
-  <div class="m-busy" id="busy" hidden><div class="spinner"></div><p id="busyText">Form okunuyor…</p></div>
+  <div class="m-busy" id="busy" hidden><div class="spinner"></div><p id="busyText">Form okunuyor…</p>
+    <div class="m-progress" id="progress" hidden><div id="progressBar"></div></div></div>
 
   <script src="{{ url_for('static', filename='mobile.js') }}"></script>
 </body>

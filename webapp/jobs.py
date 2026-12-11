@@ -53,8 +53,26 @@ class JobStore:
         job_id = uuid.uuid4().hex
         d = self.root / job_id
         (d / "img").mkdir(parents=True)
-        records = []
-        for i, s in enumerate(sheets):
+        data = {"id": job_id, "created": time.time(), "key": key_to_dict(key), "settings": settings,
+                "key_warnings": key_warnings, "sheets": []}
+        self._add_sheets(d, data, sheets)
+        self._write(d, data)
+        return job_id
+
+    def append(self, job_id: str, sheets: list) -> list:
+        """Var olan işe yeni kâğıtlar ekler (telefondaki toplu çekim). Eklenen sıra numaralarını döndürür."""
+        data = self.load(job_id)
+        if data is None:
+            raise KeyError(job_id)
+        start = len(data["sheets"])
+        self._add_sheets(self.root / job_id, data, sheets)
+        self._write(self.root / job_id, data)
+        return list(range(start, len(data["sheets"])))
+
+    @staticmethod
+    def _add_sheets(d: Path, data: dict, sheets: list) -> None:
+        for s in sheets:
+            i = len(data["sheets"])
             rec = {"name": s.name, "status": s.status, "message": s.message, "warnings": s.warnings,
                    "validation": s.validation.to_dict() if s.validation else None, "image": None, "edited": False}
             if s.ok:
@@ -64,11 +82,7 @@ class JobStore:
                 if ok:
                     (d / "img" / f"{i}.jpg").write_bytes(buf.tobytes())
                     rec["image"] = f"{i}.jpg"
-            records.append(rec)
-        data = {"id": job_id, "created": time.time(), "key": key_to_dict(key), "settings": settings,
-                "key_warnings": key_warnings, "sheets": records}
-        self._write(d, data)
-        return job_id
+            data["sheets"].append(rec)
 
     def load(self, job_id: str) -> Optional[dict]:
         p = self.path(job_id)

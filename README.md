@@ -130,6 +130,28 @@ python main.py web --host 0.0.0.0 --port 8000
 
 macOS'ta 5000 numaralı port AirPlay Alıcısı tarafından kullanıldığı için 8000 önerilir. Terminal, telefonda açılacak adresi yazar (ör. `http://192.168.1.105:8000/mobil`). Telefon ile Mac aynı Wi-Fi'de olmalı. Kamera düğmesi tarayıcının dosya seçicisini açtığı için HTTPS gerekmez. Telefon ekranında fotoğraf çekilir, galeriden seçilir ya da **PDF** yüklenir (çok sayfalı PDF'te her sayfa ayrı kâğıt olarak puanlanır).
 
+Telefon ekranının özellikleri:
+
+| Özellik | Nasıl çalışır |
+|---|---|
+| **Sesli sonuç** | Okunan kâğıdın puanı ve doğru/yanlış/boş sayısı Türkçe sesle söylenir (tarayıcının konuşma sentezi). |
+| **Toplu mod** | Galeriden ya da PDF'ten birden çok dosya seçilir, hepsi sırayla okunur. Kâğıtlar sunucuda aynı sınıf listesine eklenir; Excel raporu ve bilgisayardaki sonuç sayfası tüm sınıfı gösterir. |
+| **Sınıf özeti** | Kâğıt sayısı, ortalama, medyan, en yüksek/en düşük, geçen sayısı ve not dağılımı grafiği. |
+| **Soru analizi** | En çok yanlış yapılan 5 soru (en çok seçilen yanlış şıkla) ve her sorunun bilen yüzdesi. |
+| **Paylaşma** | Sonuç görseli, Excel ya da CSV telefonun paylaş menüsüyle (WhatsApp, e-posta...) gönderilir. Sayfa http ile açıldıysa tarayıcı dosya paylaşımına izin vermez; o zaman WhatsApp/e-posta bağlantıları ve indirme düğmesi çıkar. |
+| **QR'lı form** | Sınav tanımlanır, 40/20/30 soruluk boş forma QR kod basılır (`/form/sinav/<kimlik>.pdf`). Kâğıt okunurken QR kod çözülür; anahtar, form tipi ve sınav adı kendiliğinden seçilir. QR kodda **cevap anahtarı yoktur** (öğrenci okutsa cevapları görmesin diye), yalnızca sınavın kimliği vardır; anahtar bilgisayarda (`web_data/exams.json`) ve telefonda saklanır. |
+| **İnternetsiz** | Projenin Python kodu telefonda Pyodide (WebAssembly) ile, bir Web Worker içinde çalışır (`omr/offline.py`, `webapp/static/offline-worker.js`). Bilgisayardakiyle aynı kod olduğu için sonuçlar birebir aynıdır. İlk açılışta ~25 MB (Python, NumPy, OpenCV) indirilir. |
+
+Bilgisayar olmadan kullanmak için telefon ekranının statik kopyası üretilebilir:
+
+```bash
+python main.py build-mobile --out site
+```
+
+`site/` klasörü bir https adresinde (ör. GitHub Pages) yayınlanınca, ilk açılıştan sonra service worker her şeyi telefona kaydeder ve uygulama internet olmadan da çalışır. Statik kopyada anahtar formunu fotoğraftan okuma ve Excel raporu yoktur (CSV ve paylaşım vardır).
+
+Telefonda dosya paylaşımı için sunucu `--https` ile de başlatılabilir (kendinden imzalı sertifika, `openssl` gerekir); telefon ilk açılışta güvenlik uyarısı verir, "Ayrıntılar > Bu web sitesini ziyaret et" ile geçilir.
+
 ---
 
 ## 3. Genel akış

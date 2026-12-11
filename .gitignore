@@ -21,3 +21,4 @@ web_data/
 
 # İsteğe bağlı YOLO model dosyası
 models/*.onnx
+site/
