@@ -21,7 +21,7 @@ from omr.batch import process_pages
 from omr.detector import load_default_detector
 from omr.documents import SUPPORTED_EXTS, load_bytes
 from omr.export import to_csv, to_xlsx
-from omr.formgen import blank_form_pdf
+from omr.formgen import blank_form_pdf, elif_blank_pdf
 from omr.grader import CANCELLED, parse_key_text
 from omr.keysource import answers_from_json, answers_from_key_sheet, build_key
 from omr.reader import ReaderParams
@@ -155,6 +155,15 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
     def blank_pdf():
         return _download(blank_form_pdf(), "bos_optik_form.pdf", "application/pdf")
 
+    @app.get("/form/bos_form_<int:n>.pdf")
+    def blank_pdf_n(n):
+        """40 (standart), 20 ve 30 soruluk boş formlar; yazdırıp demo için doldurulabilir."""
+        if n == L.NUM_QUESTIONS:
+            return blank_pdf()
+        if n not in (20, 30):
+            abort(404)
+        return _download(elif_blank_pdf(n), f"bos_optik_form_{n}_soru.pdf", "application/pdf")
+
     # ------------------------------------------------------------------ mobil (telefon kamerası)
     @app.get("/mobil")
     def mobile():
@@ -186,6 +195,22 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
         for page in load_bytes(f.read(), Path(f.filename).name):
             if page.image is None:
                 out.append({"page": page.name, "is_form": False, "verdict": "error", "message": page.error})
+                continue
+            if form_type == elif_form.AUTO:
+                v = validate_form(page.image, detector)
+                if v.is_form:
+                    d = v.to_dict()
+                    d.update(page=page.name, message="40 soruluk standart form")
+                    out.append(d)
+                    continue
+                try:
+                    _, _, centers = elif_form.read_elif_form(page.image, "elif")
+                    out.append({"page": page.name, "is_form": True, "verdict": "form",
+                                "message": f"{len(centers)} soruluk form"})
+                except elif_form.ElifFormError:
+                    d = v.to_dict()
+                    d.update(page=page.name, message="Bu fotoğraf uygun bir optik form değil. " + v.message)
+                    out.append(d)
                 continue
             if elif_form.is_elif(form_type):
                 try:

@@ -49,8 +49,38 @@ def process_page(page: Page, key: AnswerKey, params: Optional[ReaderParams] = No
     if elif_form.is_elif(form_type):
         return _process_elif_page(page, key, form_type)
     v = validate_form(page.image, detector)
+    if form_type == elif_form.AUTO and not v.is_form:
+        return _process_auto_fallback(page, key, v)
     if not v.is_form:
         return SheetResult(page.name, STATUS_NOT_FORM, v.message, validation=v, warnings=list(v.warnings))
+    return _process_standard_page(page, key, params, v)
+
+
+NOT_FORM_TITLE = "Bu fotoğraf uygun bir optik form değil."
+
+
+def _process_auto_fallback(page: Page, key: AnswerKey, v: ValidationResult) -> SheetResult:
+    """Otomatik mod: standart 40 soruluk form değilse 20/30 soruluk formu dener.
+
+    İkisi de tutmazsa kâğıt reddedilir. Mesaj, standart doğrulayıcının açıklamasını taşır
+    (karanlık, çok küçük, köşe yok, balon düzeni eşleşmedi...) çünkü o daha bilgilendiricidir.
+    """
+    if v.verdict != "unreadable":
+        try:
+            pre = elif_form.read_elif_form(page.image, "elif")
+        except elif_form.ElifFormError:
+            pass
+        else:
+            return _process_elif_page(page, key, "elif", pre)
+    detail = v.message
+    if v.verdict != "unreadable":
+        detail = ("Ne 40 soruluk standart form ne de 20/30 soruluk form bulunabildi. " + v.message)
+    return SheetResult(page.name, STATUS_NOT_FORM, f"{NOT_FORM_TITLE} {detail}", validation=v,
+                       warnings=list(v.warnings))
+
+
+def _process_standard_page(page: Page, key: AnswerKey, params: Optional[ReaderParams],
+                           v: ValidationResult) -> SheetResult:
     read = read_form(v.aligned.warped, params)
     res = grade(read, key)
     overlay = draw_overlay(v.aligned.warped, read, key, res)
@@ -66,10 +96,13 @@ def process_page(page: Page, key: AnswerKey, params: Optional[ReaderParams] = No
     return SheetResult(page.name, STATUS_OK, "Puanlandı", v, read, res, overlay, warnings)
 
 
-def _process_elif_page(page: Page, key: AnswerKey, form_type: str) -> SheetResult:
-    """Elif'in 20/30 soruluk formu (gerçek telefon fotoğrafı yöntemi)."""
+def _process_elif_page(page: Page, key: AnswerKey, form_type: str, pre=None) -> SheetResult:
+    """Elif'in 20/30 soruluk formu (gerçek telefon fotoğrafı yöntemi).
+
+    pre: read_elif_form çıktısı zaten varsa (otomatik mod) yeniden okumamak için.
+    """
     try:
-        read, rectified, centers = elif_form.read_elif_form(page.image, form_type)
+        read, rectified, centers = pre or elif_form.read_elif_form(page.image, form_type)
     except elif_form.ElifFormError as e:
         return SheetResult(page.name, STATUS_NOT_FORM, str(e))
     n_form = len(centers)

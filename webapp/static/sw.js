@@ -1,7 +1,7 @@
 // Optik Form Okuyucu - service worker.
 // Uygulama kabuğunu (sayfa, stil, betik, ikon) önbellekte tutar ki ana ekrandan hızlı açılsın.
 // Puanlama ve sonuçlar her zaman sunucudan gelir; bunlar asla önbelleğe alınmaz.
-const CACHE = "ofo-shell-v1";
+const CACHE = "ofo-shell-v2";
 const SHELL = [
   "/mobil",
   "/static/style.css",

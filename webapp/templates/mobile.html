@@ -64,6 +64,11 @@
         <input type="file" accept="image/*" id="gallery">
         ya da galeriden seç
       </label>
+      <label class="m-link">
+        <input type="file" accept="application/pdf,.pdf" id="pdf">
+        ya da PDF yükle (taranmış formlar, çok sayfalı olabilir)
+      </label>
+      <p class="hint m-center">40, 20 ve 30 soruluk formlar kendiliğinden tanınır.</p>
     </section>
 
     <!-- 3) Sonuç -->
@@ -82,7 +87,7 @@
       </div>
     </section>
 
-    <p class="m-foot"><a href="{{ url_for('index') }}">Bilgisayar görünümü</a> · <a href="{{ url_for('blank_pdf') }}">Boş form (PDF)</a></p>
+    <p class="m-foot"><a href="{{ url_for('index') }}">Bilgisayar görünümü</a> · Boş form PDF: <a href="{{ url_for('blank_pdf') }}">40</a> · <a href="{{ url_for('blank_pdf_n', n=20) }}">20</a> · <a href="{{ url_for('blank_pdf_n', n=30) }}">30 soru</a></p>
   </main>
 
   <div class="m-busy" id="busy" hidden><div class="spinner"></div><p id="busyText">Form okunuyor…</p></div>
