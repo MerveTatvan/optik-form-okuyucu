@@ -187,8 +187,29 @@ def blank_form_pdf(scale: int = 3) -> bytes:
 
     PyMuPDF gerektirir.
     """
+    return image_pdf(draw_blank_form(scale))
+
+
+# Elif'in 20/30 soruluk formlarının boş hâlleri (elif-calisma/ içinde, onun ürettiği görseller).
+# Öğrenciler bu sayfaları yazdırıp doldurdu; 56 gerçek fotoğraf bu formlardan çekildi.
+ELIF_BLANKS = {
+    20: Path(__file__).resolve().parent.parent / "elif-calisma" / "data" / "input" / "optik_form_bos.png",
+    30: Path(__file__).resolve().parent.parent / "elif-calisma" / "data" / "input" / "omr_blank_30q.png",
+}
+
+
+def elif_blank_pdf(questions: int) -> bytes:
+    """20 ya da 30 soruluk boş formu A4 PDF olarak döndürür."""
+    img = cv2.imread(str(ELIF_BLANKS[questions]), cv2.IMREAD_GRAYSCALE)
+    if img is None:
+        raise FileNotFoundError(ELIF_BLANKS[questions])
+    return image_pdf(img)
+
+
+def image_pdf(img: np.ndarray) -> bytes:
+    """Bir görüntüyü oranını koruyarak tek sayfalık A4 PDF'e yerleştirir."""
     import pymupdf as fitz
-    ok, png = cv2.imencode(".png", draw_blank_form(scale))
+    ok, png = cv2.imencode(".png", img)
     doc = fitz.open()
     page = doc.new_page(width=595.276, height=841.89)        # A4, punto
     page.insert_image(page.rect, stream=png.tobytes(), keep_proportion=True)

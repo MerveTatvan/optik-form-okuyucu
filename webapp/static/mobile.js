@@ -126,33 +126,48 @@
   async function grade(file) {
     if (!file) return;
     if (keyProblem(state.key)) { showSetup(true); setupMsg("err", "Önce cevap anahtarını kaydedin."); return; }
-    busy(true, "Form okunuyor ve puanlanıyor…");
-    const name = `kagit_${state.items.length + 1}.jpg`;
+    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+    busy(true, isPdf ? "PDF okunuyor ve puanlanıyor…" : "Form okunuyor ve puanlanıyor…");
+    const name = isPdf ? (file.name || "formlar.pdf") : `kagit_${state.items.length + 1}.jpg`;
     try {
       const fd = new FormData();
       fd.append("key_mode", "text");
       fd.append("key_text", state.key);
       fd.append("exam_name", state.exam || "Sınav");
       fd.append("wrong_penalty", state.penalty || "0");
-      fd.append("sheets", await prepare(file), name);
+      fd.append("form_type", "otomatik");   // 40 / 20 / 30 soruluk formu sunucu kendisi tanır
+      fd.append("sheets", isPdf ? file : await prepare(file), name);
       const r = await fetch("/api/grade", { method: "POST", body: fd });
       const js = await r.json().catch(() => ({}));
       if (!r.ok) { renderError(js.error || `Sunucu hatası (${r.status}).`); return; }
-      const sh = (js.sheets || [])[0];
-      if (!sh) { renderError("Sunucudan sonuç gelmedi."); return; }
-      if (sh.status !== "ok") { renderNotForm(sh); buzz([120, 80, 120]); return; }
-      const item = {
-        n: state.items.length + 1, time: Date.now(), sid: sh.student_id, score: sh.score, max: sh.max_score,
-        correct: sh.correct, wrong: sh.wrong, blank: sh.blank, multiple: sh.multiple, answers: sh.answers,
-        warnings: sh.warnings || [], img: `/results/${js.job_id}/img/0.jpg`, url: js.results_url,
-      };
-      state.items.unshift(item); save();
-      renderOk(item); renderSession(); buzz(60);
+      const sheets = js.sheets || [];
+      if (!sheets.length) { renderError("Sunucudan sonuç gelmedi."); return; }
+      const added = [];
+      sheets.forEach((sh, i) => {
+        if (sh.status !== "ok") return;
+        const item = {
+          n: state.items.length + 1, time: Date.now(), sid: sh.student_id, score: sh.score, max: sh.max_score,
+          correct: sh.correct, wrong: sh.wrong, blank: sh.blank, multiple: sh.multiple, answers: sh.answers,
+          warnings: sh.warnings || [], img: `/results/${js.job_id}/img/${i}.jpg`, url: js.results_url,
+          page: sheets.length > 1 ? sh.name : "",
+        };
+        state.items.unshift(item); added.push(item);
+      });
+      save(); renderSession();
+      const rejected = sheets.filter(sh => sh.status !== "ok");
+      if (!added.length) { renderNotForm(rejected[0]); buzz([120, 80, 120]); return; }
+      renderOk(added[added.length - 1], added.length > 1 || rejected.length ? summary(added.length, rejected) : null);
+      buzz(60);
     } catch (e) {
       renderError("Sunucuya bağlanılamadı. Telefon ile bilgisayar aynı Wi-Fi ağında mı, sunucu açık mı?");
     } finally { busy(false); }
   }
-  ["photo", "gallery"].forEach(id => $(id).addEventListener("change", ev => {
+  function summary(nOk, rejected) {
+    return el("div", { class: rejected.length ? "m-warn" : "m-msg ok" },
+      `${nOk + rejected.length} sayfadan ${nOk} tanesi puanlandı, listeye eklendi.`,
+      ...rejected.map(sh => el("div", {}, `${sh.name}: ${sh.message}`)));
+  }
+  ["photo", "gallery", "pdf"].forEach(id => $(id).addEventListener("change", ev => {
     const f = ev.target.files[0]; ev.target.value = ""; grade(f);
   }));
 
@@ -170,13 +185,13 @@
     const unreadable = sh.status === "error" || (sh.validation && sh.validation.verdict === "unreadable");
     showResult("bad",
       el("div", { class: "m-bigicon", "aria-hidden": "true" }, "⛔"),
-      el("h2", {}, unreadable ? "Fotoğraf okunamadı" : "Bu bir optik form değil"),
-      el("p", {}, sh.message || ""),
+      el("h2", {}, unreadable ? "Fotoğraf okunamadı" : "Bu fotoğraf uygun bir optik form değil"),
+      el("p", {}, (sh.message || "").replace(/^Bu fotoğraf uygun bir optik form değil\.\s*/, "")),
       ...(sh.warnings || []).map(w => el("p", {}, w)),
       el("ul", { class: "m-tips" },
         el("li", {}, "Formun dört köşesindeki siyah kareler kadrajda olsun."),
         el("li", {}, "Kâğıdı düz bir zemine koyun, üstüne gölge düşmesin."),
-        el("li", {}, "Bu sistemin formunu kullanın (Boş form PDF).")),
+        el("li", {}, "Bu sistemin formlarından birini kullanın (40, 20 ya da 30 soruluk boş form PDF).")),
       el("div", { class: "m-actions" }, shutterButton("Tekrar çek")));
   }
   function renderError(msg) {
@@ -184,12 +199,13 @@
       el("h2", {}, "Bir sorun oldu"), el("p", {}, msg),
       el("div", { class: "m-actions" }, shutterButton("Tekrar dene")));
   }
-  function renderOk(it) {
+  function renderOk(it, note) {
     const fail = it.max && it.score / it.max < 0.5;
     const dup = isDuplicate(it);
-    showResult("ok",
+    showResult("ok", note || null,
+      it.page ? el("p", { class: "hint" }, it.page) : null,
       el("div", { class: "m-score" }, el("b", { class: fail ? "fail" : "" }, fmt(it.score)), el("span", {}, `/ ${fmt(it.max)} puan`)),
-      el("div", { class: "m-sid" }, "Öğrenci No: ", el("b", { class: "mono" }, it.sid || "—")),
+      el("div", { class: "m-sid" }, "Öğrenci No: ", el("b", { class: "mono" }, sidText(it.sid))),
       dup ? el("div", { class: "m-warn" }, "Bu öğrenci numarası listede zaten var; aynı kâğıt iki kez okunmuş olabilir.") : null,
       el("div", { class: "m-counts" },
         el("div", { class: "c-ok" }, el("b", {}, it.correct), el("span", {}, "Doğru")),
@@ -206,6 +222,7 @@
   }
 
   // ------------------------------------------------------------ oturum listesi
+  function sidText(sid) { return !sid || /^\?+$/.test(sid) ? "— (bu formda yok)" : sid; }
   function isDuplicate(it) {
     return it.sid && !it.sid.includes("?") && state.items.some(o => o !== it && o.sid === it.sid);
   }
@@ -217,7 +234,7 @@
     const avg = items.reduce((s, it) => s + it.score, 0) / items.length;
     $("sessAvg").textContent = `Ort. ${fmt(avg)}`;
     $("sessList").replaceChildren(...items.map(it => el("li", { onclick: () => renderOk(it) },
-      el("span", { class: "who" }, el("b", {}, it.sid || "—"),
+      el("span", { class: "who" }, el("b", {}, /^\?*$/.test(it.sid || "") ? `${it.n}. kâğıt` : it.sid),
         el("span", {}, `${it.n}. kâğıt · D ${it.correct} · Y ${it.wrong} · B ${it.blank}`),
         isDuplicate(it) ? el("span", { class: "dup" }, "aynı numara iki kez") : null),
       el("span", { class: "pts" + (it.max && it.score / it.max < 0.5 ? " fail" : "") }, fmt(it.score)))));
