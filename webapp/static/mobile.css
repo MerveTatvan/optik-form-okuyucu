@@ -79,3 +79,56 @@ input, select, textarea { font-size: 16px !important; } /* iOS'ta odaklanınca y
 .m-busy p { margin-top: .8rem; font-weight: 600; }
 
 .m-center { text-align: center; margin: 4px 0 0; }
+
+/* ---- 2. sürüm: QR, anahtarlar, toplu mod, sınıf özeti, soru analizi, paylaşım ---- */
+.m-mode { font-size: .7rem; font-weight: 600; background: color-mix(in srgb, var(--accent-text) 20%, transparent); border-radius: 999px; padding: .1rem .5rem; }
+.m-btn-qr { background: var(--accent); color: var(--accent-text); border-color: var(--accent); padding: .8rem 1rem; }
+.m-or { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .8rem; margin: .9rem 0 .4rem; }
+.m-or::before, .m-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.m-switch { display: flex; align-items: flex-start; gap: .55rem; margin: .55rem 0; font-size: .92rem; cursor: pointer; }
+.m-switch input { width: 1.15rem; height: 1.15rem; margin-top: .1rem; flex: none; accent-color: var(--accent); }
+.m-qrmake { margin: .8rem 0; border: 1px dashed var(--line); border-radius: 10px; padding: .6rem .8rem; }
+.m-qrmake summary { cursor: pointer; font-weight: 600; }
+.m-qrmake[open] summary { margin-bottom: .4rem; }
+.m-pick { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; width: 100%; }
+.m-pick .btn { justify-content: center; }
+.m-pick input { display: none; }
+.m-center { text-align: center; }
+.m-progress { width: 220px; height: 8px; background: var(--line); border-radius: 99px; margin: .8rem auto 0; overflow: hidden; }
+.m-progress div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+
+.m-result.compact { padding: .8rem 1rem; }
+.m-result.compact .m-score b { font-size: 2.4rem; }
+.m-mini { text-align: right; color: var(--muted); font-size: .9rem; line-height: 1.35; }
+.m-name { margin: .5rem 0 .2rem; }
+.m-name input { width: 100%; }
+
+.m-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; background: var(--bg); padding: .25rem; border-radius: 10px; margin: .2rem 0 .8rem; }
+.m-tabs button { font: inherit; font-size: .9rem; border: 0; background: transparent; border-radius: 8px; padding: .45rem; cursor: pointer; color: var(--muted); }
+.m-tabs button[aria-selected="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.m-sub { font-size: .95rem; margin: .9rem 0 .5rem; }
+.m-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+.m-tiles div { background: var(--bg); border-radius: 10px; padding: .5rem .3rem; text-align: center; }
+.m-tiles b { display: block; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.m-tiles span { font-size: .75rem; color: var(--muted); }
+.m-hist { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; height: 140px; align-items: end; padding-bottom: 1.2rem; position: relative; }
+.m-bar { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.m-bar i { display: block; width: 100%; min-height: 2px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.m-bar.low i { background: var(--bad); }
+.m-bar-n { font-size: .72rem; font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+.m-bar-l { position: absolute; bottom: -1.15rem; font-size: .68rem; color: var(--muted); }
+.m-worst { margin: 0 0 .4rem; padding-left: 1.2rem; font-size: .9rem; }
+.m-worst li { margin: .25rem 0; }
+.m-qgrid { display: grid; gap: 3px; }
+.m-q { display: grid; grid-template-columns: 2rem 1fr 2.8rem; align-items: center; gap: .4rem; font-size: .8rem; position: relative; }
+.m-q > span { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.m-q i { display: block; height: 10px; border-radius: 99px; background: var(--accent); }
+.m-q.hard i { background: var(--bad); } .m-q.easy i { background: var(--ok); }
+.m-q b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.m-actions + .m-actions { margin-top: .5rem; }
+.m-actions.col { flex-direction: column; }
+
+.m-sheet-back { position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / .35); display: flex; align-items: flex-end; justify-content: center; }
+.m-sheet { background: var(--surface); width: 100%; max-width: 560px; border-radius: 18px 18px 0 0; padding: 1.1rem 1rem calc(1rem + env(safe-area-inset-bottom)); }
+.m-sheet h2 { margin: 0 0 .4rem; }
+.m-sheet .m-actions { margin: .7rem 0; }
