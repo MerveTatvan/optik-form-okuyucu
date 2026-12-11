@@ -5,3 +5,6 @@ web_data
 outputs
 __pycache__
 .pytest_cache
+elif-calisma/data/input/photos
+elif-calisma/data/input/_zor_ornekler
+elif-calisma/results

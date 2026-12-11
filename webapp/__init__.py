@@ -15,6 +15,7 @@ from pathlib import Path
 from flask import (Flask, Response, abort, flash, jsonify, redirect, render_template, request, send_from_directory,
                    url_for)
 
+from omr import elif_form
 from omr import layout as L
 from omr.batch import process_pages
 from omr.detector import load_default_detector
@@ -69,6 +70,7 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
     @app.context_processor
     def globals_():
         return {"OPTIONS": L.OPTIONS, "NUM_QUESTIONS": L.NUM_QUESTIONS, "detector_on": detector is not None,
+                "FORM_TYPES": elif_form.FORM_TYPES,
                 "accept": ",".join(sorted(SUPPORTED_EXTS))}
 
     # ------------------------------------------------------------------ sayfalar
@@ -91,7 +93,7 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
         for f in files:
             pages += list(load_bytes(f.read(), Path(f.filename).name))
         params = ReaderParams(dark_level=int(settings["dark_level"]), mark_ratio=settings["mark_ratio"])
-        sheets = process_pages(pages, key, params, detector)
+        sheets = process_pages(pages, key, params, detector, settings["form_type"])
         job_id = store.create(key, settings, sheets, key_warnings)
         return redirect(url_for("results", job_id=job_id))
 
@@ -160,10 +162,19 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
         f = request.files.get("file")
         if not f or not f.filename:
             return jsonify(error="Dosya yok"), 400
+        form_type = _form_type(request.form)
         out = []
         for page in load_bytes(f.read(), Path(f.filename).name):
             if page.image is None:
                 out.append({"page": page.name, "is_form": False, "verdict": "error", "message": page.error})
+                continue
+            if elif_form.is_elif(form_type):
+                try:
+                    _, _, centers = elif_form.read_elif_form(page.image, form_type)
+                    out.append({"page": page.name, "is_form": True, "verdict": "form",
+                                "message": f"{len(centers)} soruluk form"})
+                except elif_form.ElifFormError as e:
+                    out.append({"page": page.name, "is_form": False, "verdict": "not_form", "message": str(e)})
                 continue
             v = validate_form(page.image, detector).to_dict()
             v["page"] = page.name
@@ -184,7 +195,7 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
         if not pages:
             return jsonify(error="Optik form dosyası yok"), 400
         params = ReaderParams(dark_level=int(settings["dark_level"]), mark_ratio=settings["mark_ratio"])
-        sheets = process_pages(pages, key, params, detector)
+        sheets = process_pages(pages, key, params, detector, settings["form_type"])
         job_id = store.create(key, settings, sheets, key_warnings)
         data = store.load(job_id)
         _, sheets, stats = rebuild_sheets(data)
@@ -204,11 +215,20 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
             abort(404)
         return data
 
+    def _form_type(form):
+        ft = form.get("form_type", elif_form.STANDARD)
+        return ft if ft in elif_form.FORM_TYPES else elif_form.STANDARD
+
     def _key_from_request():
         form = request.form
         mode = form.get("key_mode", "text")
-        n_q = int(_float(form.get("n_questions"), 0, 0, L.NUM_QUESTIONS))
+        form_type = _form_type(form)
+        max_q = elif_form.max_questions(form_type)
+        n_q = int(_float(form.get("n_questions"), 0, 0, max_q))
         extra, warnings = {}, []
+        if mode == "sheet" and elif_form.is_elif(form_type):
+            raise ValueError("Anahtar formu yükleme yalnızca standart formda var. 20/30 soruluk form için "
+                             "anahtarı elle yazın ya da JSON dosyası seçin.")
         if mode == "sheet":
             f = request.files.get("key_file")
             if not f or not f.filename:
@@ -225,6 +245,8 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
             if len(answers) < n_q:
                 raise ValueError(f"Soru sayısı {n_q} ama anahtarda {len(answers)} cevap var.")
             answers = answers[:n_q]
+        if len(answers) > max_q:
+            raise ValueError(f"Seçilen form en fazla {max_q} soruluk ama anahtarda {len(answers)} cevap var.")
         penalty = _float(form.get("wrong_penalty"), extra.get("wrong_penalty", 0.0), 0, 1)
         ppq = _float(form.get("points_per_question"), extra.get("points_per_question", 0.0), 0, 1000)
         name = (form.get("exam_name") or extra.get("exam_name") or "Sınav").strip()[:120]
@@ -237,6 +259,7 @@ def create_app(data_dir=None, testing: bool = False) -> Flask:
             "dark_level": _float(form.get("dark_level"), ReaderParams.dark_level, 50, 250),
             "mark_ratio": _float(form.get("mark_ratio"), ReaderParams.mark_ratio, 0.05, 0.95),
             "key_mode": mode,
+            "form_type": form_type,
         }
         return key, warnings, settings
 

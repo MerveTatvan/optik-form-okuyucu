@@ -11,6 +11,13 @@
   <div class="grid2">
     <section class="card">
       <h2><span class="step">1</span> Cevap anahtarı</h2>
+      <label class="field">Form tipi
+        <select name="form_type" id="formType">
+          {% for value, label in FORM_TYPES.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <p class="hint">20/30 soruluk formlar Elif'in gerçek telefon fotoğrafı yöntemiyle okunur (köşe bulma, ızgara hizalama, gri skor).
+        Bu formlarda öğrenci numarası alanı yoktur; koyuluk eşiği ve işaret oranı ayarları yalnızca standart formda kullanılır.</p>
       <label class="field">Sınav adı
         <input type="text" name="exam_name" placeholder="ör. 10-A Matematik 1. Yazılı" maxlength="120">
       </label>

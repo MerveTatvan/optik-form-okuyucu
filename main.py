@@ -5,6 +5,7 @@
     python main.py demo                                # örnek fotoğraflar üretir ve puanlar
     python main.py grade samples --key data/answer_key.json --debug
     python main.py grade sinif.pdf --key anahtar_formu.jpg --xlsx
+    python main.py grade foto.jpeg --form elif --key elif-calisma/answer_key.json   # 20/30 soruluk form
     python main.py validate foto.jpg                   # görüntü optik form mu?
     python main.py web                                 # web arayüzünü başlatır (http://127.0.0.1:5000)
 """
@@ -12,7 +13,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from omr import io
+from omr import elif_form, io
 from omr.analytics import class_stats
 from omr.batch import process_pages
 from omr.detector import load_default_detector
@@ -39,7 +40,11 @@ def cmd_generate_form(args):
 
 
 def cmd_grade(args):
+    if elif_form.is_elif(args.form) and Path(args.key).suffix.lower() not in (".json", ".txt"):
+        sys.exit("20/30 soruluk formda cevap anahtarı .json ya da .txt olmalı.")
     key, key_warnings = load_key_any(args.key, args.questions)
+    if key.n > elif_form.max_questions(args.form):
+        sys.exit(f"Seçilen form en fazla {elif_form.max_questions(args.form)} soruluk ama anahtarda {key.n} cevap var.")
     if args.penalty is not None:
         key.wrong_penalty = args.penalty
     for w in key_warnings:
@@ -59,7 +64,7 @@ def cmd_grade(args):
 
     print(f"Sınav: {key.exam_name or '-'} | {key.n} soru | soru başı {key.points_per_question:g} puan | "
           f"yanlış cezası: {key.wrong_penalty:g}\n")
-    sheets = process_pages(pages, key, params, load_default_detector())
+    sheets = process_pages(pages, key, params, load_default_detector(), args.form)
     for s in sheets:
         if s.ok:
             r = s.result
@@ -121,6 +126,7 @@ def cmd_demo(args):
     args.out = str(ROOT / "outputs")
     args.dark_level, args.mark_ratio, args.debug = ReaderParams.dark_level, ReaderParams.mark_ratio, True
     args.questions, args.penalty, args.xlsx, args.pass_threshold = 0, None, False, 50.0
+    args.form = elif_form.STANDARD
     cmd_grade(args)
 
 
@@ -150,6 +156,8 @@ def build_parser():
     r.add_argument("--out", default="outputs", help="Çıktı klasörü")
     r.add_argument("--xlsx", action="store_true", help="Excel raporu da üret (sonuçlar + soru analizi)")
     r.add_argument("--pass-threshold", type=float, default=50.0, help="Geçme notu (yüzde)")
+    r.add_argument("--form", choices=list(elif_form.FORM_TYPES), default=elif_form.STANDARD,
+                   help="Form tipi: standart (40 soru) | elif20 | elif30 | elif (20/30 otomatik, gerçek fotoğraf yöntemi)")
     r.add_argument("--debug", action="store_true", help="Ara adım görsellerini kaydet")
     r.add_argument("--dark-level", type=int, default=ReaderParams.dark_level, help="Koyu piksel eşiği (0-255)")
     r.add_argument("--mark-ratio", type=float, default=ReaderParams.mark_ratio, help="İşaretli sayılma oranı (0-1)")
