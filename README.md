@@ -613,4 +613,7 @@ MIT
 
 ## Katkıda bulunanlar
 
+- **Merve Tatvan:** Depoyu kurdu; ilk form üretici ve okuyucu betiklerini, 40 soruluk öğrenci numaralı form için `omr/` okuma hattını (v1.0), form doğrulayıcıyı, PDF/ZIP/TIFF girişini, cevap anahtarı kaynaklarını, şüpheli işaret uyarısını, madde analizini ve Flask web arayüzünü (v2.0) geliştirdi; Elif'in 20/30 soruluk okuyucusunu ana sisteme bağladı; telefon ekranı (PWA), otomatik form tanıma, QR'lı sınav formları ve internetsiz okumayı (Pyodide) ekledi.
 - **Elif Uyanık:** 20 ve 30 soruluk form şablonları, köşe işaretiyle perspektif düzeltme, boş ve çoklu işaret tespiti ve puanlama akışını; ardından gerçek telefon fotoğrafları için köşe bulma, ızgara hizalama ve gri skorla okuma yöntemini, 56 fotoğraflık veri setini, değerlendirme betiklerini (karışıklık matrisi, F1, bırak-bir-formu-çıkar doğrulaması, SVM/Random Forest karşılaştırması) geliştirdi. Bu çalışma commit geçmişiyle birlikte [`elif-calisma/`](elif-calisma/README.md) klasöründe yer alıyor ve web arayüzünde "20/30 soruluk form" seçeneğiyle kullanılıyor.
+
+Proje notları (rapor için kaynak): [Merve Tatvan](docs/PROJE_NOTLARI_MERVE.md), [Elif Uyanık](elif-calisma/docs/PROJE_NOTLARI.md).
