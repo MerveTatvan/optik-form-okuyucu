@@ -2,8 +2,8 @@
 
 **Ders:** Görüntü İşleme
 **Proje:** OpenCV tabanlı Optik İşaret Tanıma (OMR) ve otomatik puanlama sistemi
-**Sürüm:** 1.0 (mevcut sistemin incelemesi) → 2.0 (geliştirilmiş sistem)
-**Tarih:** Kasım 2026
+**Sürüm:** 1.0 (mevcut sistemin incelemesi) → 2.0 (geliştirilmiş sistem) → Aralık 2026 eklemeleri (Bölüm 16)
+**Tarih:** Kasım 2026 (Bölüm 16: Aralık 2026)
 
 ---
 
@@ -24,6 +24,7 @@
 13. [Kurulum ve çalıştırma](#13-kurulum-ve-çalıştırma)
 14. [Sınırlar ve gelecek çalışmalar](#14-sınırlar-ve-gelecek-çalışmalar)
 15. [Ek: değişen ve eklenen dosyalar](#15-ek-değişen-ve-eklenen-dosyalar)
+16. [v2.0 sonrası geliştirmeler (Aralık 2026)](#16-v20-sonrası-geliştirmeler-aralık-2026)
 
 ---
 
@@ -529,3 +530,95 @@ Ortam değişkenleri: `OMR_DATA_DIR` (iş klasörü), `OMR_MAX_UPLOAD_MB`, `OMR_
 | `tests/test_features.py` | yeni | 33 test |
 | `Dockerfile`, `.dockerignore`, `models/README.md` | yeni | Dağıtım ve model belgeleri |
 | `requirements.txt`, `README.md`, `.gitignore`, `.vscode/launch.json` | değişti | Bağımlılıklar, belgeler, VS Code yapılandırmaları |
+
+---
+
+## 16. v2.0 sonrası geliştirmeler (Aralık 2026)
+
+Bu bölüm, 23 Kasım'daki v2.0'dan sonra 11 Aralık 2026'da eklenen dört özelliği anlatır: Elif Uyanık'ın 20/30 soruluk okuyucusunun sisteme bağlanması ve buna dayanan otomatik form tanıma, telefon ekranı, QR kodlu sınav formları ve telefonda internetsiz okuma (Pyodide). İlgili commit'ler: `80a8c5b`, `a922769`, `39ce90c`, `0638c1b` (PR #3).
+
+### 16.1 Elif'in 20/30 soruluk okuyucusuna köprü (`omr/elif_form.py`)
+
+Sistem artık iki ayrı form tasarımını okur: bu projenin 40 soruluk, öğrenci numaralı formu (`omr/` paketi, Bölüm 2) ve Elif Uyanık'ın gerçek telefon fotoğrafları için geliştirdiği 20 ve 30 soruluk form (`elif-calisma/`: köşe bulma, çözünürlük normalizasyonu, ızgara hizalama, gri skor; 56 gerçek fotoğrafta F1 1,000).
+
+- **Kod değiştirilmeden yükleme.** Elif'in klasöründeki `omr.py` ana `omr` paketiyle aynı adı taşır. Köprü, ana paketi `sys.modules` içinden geçici olarak ayırır, Elif'in `omr`, `corners` ve `bubbles` modüllerini kendi klasöründen içe aktarır, sonra ana paketi geri koyar. Bu işlem kilitle korunur ve bir kez yapılır.
+- **Ortak sonuç biçimi.** Elif'in okuması ana sistemin `ReadResult` biçimine çevrilir: cevaplar 40 soruya `None` ile tamamlanır, çoklu işaret `*` olur, öğrenci numarası bu formda olmadığından `?` ile doldurulur. Böylece puanlama, elle düzeltme, CSV/Excel ve madde analizi iki formda da aynı koddan geçer.
+- **Görselleştirme.** `draw_elif_overlay`, Elif formunun düzeltilmiş görüntüsüne ana sistemle aynı renk kurallarıyla çizer (kalın yeşil doğru, ince yeşil doğru cevap, kırmızı yanlış, turuncu çift işaret).
+- **Form tipi seçimi.** Komut satırında `--form standart|elif20|elif30|elif|otomatik`, web arayüzünde "Form tipi" alanı. JSON anahtarda Elif'in `{"1": "A", ...}` biçimi de kabul edilir.
+
+### 16.2 Otomatik form tanıma ve sahte form reddi (`omr/batch.py`, `omr/elif_form.py`)
+
+Web arayüzünde varsayılan, telefon ekranında her zaman kullanılan `otomatik` modda her kâğıt için:
+
+1. Önce 40 soruluk form doğrulayıcısı (Bölüm 5) çalışır. Form ise standart okuyucu kullanılır.
+2. Değilse (ve görüntü karanlık/çok küçük gibi okunamaz durumda değilse) 20 soruluk, sonra 30 soruluk form denenir. Her denemede Elif'in köşe bulucusu, form şekli koruması (dikey/yatay oran) ve aşağıdaki şablon testi uygulanır.
+3. Hiçbiri tutmazsa kâğıt **puanlanmaz**: "Bu fotoğraf uygun bir optik form değil." mesajı, standart doğrulayıcının açıklamasıyla birlikte verilir.
+
+**Sorun:** Elif'in köşe bulucusu yalnızca dört koyu kare arar. Köşelerinde kare olan, ama balon düzeni olmayan rastgele bir sayfa da hizalanabiliyor ve anlamsız bir puan üretebiliyordu (Bölüm 3'teki 1 numaralı riskin 20/30 soruluk formdaki karşılığı).
+
+**Çözüm: balon şablon skoru (`template_score`).** Hizalanmış ızgaradaki her balon için basılı halkanın, hemen dışındaki halkadan en az `RING_CONTRAST = 25` gri düzeyi koyu olması beklenir. Bu koşulu sağlayan balonların oranı şablon skorudur; skor `TEMPLATE_MIN = 0,70`'in altındaysa fotoğraf o forma ait sayılmaz. Hesap Elif'in `bubbles` modülündeki koyuluk haritası ve halka kontrastı fonksiyonlarıyla yapılır; Bölüm 5.2'deki 280 balonluk testin 20/30 soruluk formdaki karşılığıdır.
+
+| Küme | Şablon skoru |
+|---|---|
+| Gerçek telefon fotoğrafları (59, README'deki ölçüm) | en düşük 0,89 |
+| Yapay tuzak sayfalar (dört köşe karesi + rastgele daire/yazı) | en yüksek 0,33 |
+
+Eşik iki kümenin arasından seçildi. Dürüst not: eşik aynı fotoğraflara bakılarak seçildiği için bu sonuç bağımsız bir sınav değildir.
+
+**Boş formlar:** 40, 20 ve 30 soruluk formların A4 PDF'leri `/form/bos_form_40.pdf`, `/form/bos_form_20.pdf`, `/form/bos_form_30.pdf` adreslerinden indirilir. Testler, her PDF'in rasterleştirilip boş form olarak geri okunabildiğini denetler.
+
+### 16.3 Telefon ekranı ve PWA (`/mobil`)
+
+Sınıf içinde öğretmenin telefonla kullanması için ayrı, tek sütunlu bir ekran eklendi (`webapp/templates/mobile.html`, `webapp/static/mobile.js`, `mobile.css`).
+
+- **Çalıştırma:** `python main.py web --host 0.0.0.0 --port 8000`. Telefon ve bilgisayar aynı Wi-Fi ağında olmalı; terminal telefonda açılacak adresi yazar. macOS'ta 5000 numaralı port AirPlay Alıcısı tarafından kullanıldığı için 8000 önerilir.
+- **Giriş:** kamera ile çekim, galeriden seçim ya da PDF. Kamera düğmesi tarayıcının dosya seçicisini kullandığı için HTTPS gerekmez. PDF sayfaları telefonda pdf.js ile görüntüye çevrilir; çok sayfalı PDF'te her sayfa ayrı kâğıttır.
+- **PWA:** web uygulaması bildirimi (`manifest.webmanifest`), ikonlar ve service worker (`sw.js`) ile ana ekrana eklenebilir. Service worker yalnızca uygulama kabuğunu (sayfa, stil, betik, ikon) önbelleğe alır, önce ağı dener; puanlama sonuçları ve görseller hiçbir zaman önbelleğe alınmaz.
+- **Sesli sonuç:** tarayıcının konuşma sentezi (`SpeechSynthesisUtterance`, `tr-TR`) ile puan ve doğru/yanlış/boş sayıları okunur.
+- **Toplu mod ve sınıf listesi:** birden çok dosya sırayla okunur. `/api/grade` isteğinde iş kimliği verilirse ve anahtar aynıysa yeni kâğıtlar aynı işe **eklenir**; böylece telefonla tek tek çekilen kâğıtlar bilgisayardaki sonuç sayfasında ve Excel'de tek sınıf olarak görünür.
+- **Sınıf özeti ve soru analizi:** kâğıt sayısı, ortalama, medyan, en yüksek/en düşük, geçen sayısı, not dağılımı; en çok yanlış yapılan 5 soru, her birinde en çok seçilen yanlış şık ve sorunun bilinme yüzdesi.
+- **Paylaşma:** Web Share API ile sonuç görseli, CSV ya da Excel telefonun paylaş menüsüne gönderilir. Sayfa http ile açıldıysa tarayıcı dosya paylaşımına izin vermez; o zaman WhatsApp/e-posta bağlantıları ve indirme düğmesi gösterilir. İsteğe bağlı `--https` seçeneği kendinden imzalı sertifikayla çalışır.
+- Telefon ayarları (sınav adı, anahtar, ses, toplu mod) yalnızca telefonun tarayıcısında saklanır.
+
+### 16.4 QR kodlu sınav formları (`omr/qrform.py`)
+
+Öğretmen bir sınav tanımlar (ad, form tipi, cevap anahtarı, yanlış cezası). Sunucu sınava 8 karakterlik rastgele onaltılık bir kimlik verir (`secrets.token_hex(4)`) ve boş formun boş bir alanına QR kod basar (`/form/sinav/<kimlik>.pdf`). Kâğıt okunurken QR kod çözülür; anahtar, form tipi ve sınav adı kendiliğinden seçilir. Öğretmenin her kâğıtta anahtarı yeniden girmesi gerekmez.
+
+- **QR içeriği:** `OFO1|<kimlik>|<form tipi>|<sınav adı>`. **Cevap anahtarı QR kodun içinde değildir.** QR öğrencinin kâğıdında durduğu için, anahtar içinde olsaydı sınav sırasında herhangi bir QR okuyucuyla cevaplar görülebilirdi. Anahtar öğretmenin bilgisayarında (`web_data/exams.json`, atomik yazma) ya da telefonunda saklanır.
+- **Üretim ve çözme:** yalnızca OpenCV (`cv2.QRCodeEncoder`, `cv2.QRCodeDetector`); ek kütüphane yoktur. Telefon fotoğrafları büyük olduğu için çözme önce uzun kenarı 1600, sonra 2400 piksele küçültülmüş görüntüde, en son asıl boyutta denenir. Küçük görüntülerde modüller birkaç piksele düştüğü için görüntü 1,6 kat büyütülüp yeniden denenir.
+- **Yerleşim:** QR her formda köşe işaretlerinden ve balonlardan uzak bir alana konur (40 soruluk formda PUAN kutusunun sağı, 20 soruluk formda öğrenci bilgisi kutusunun altı, 30 soruluk formda iki sütunun arası). Testler, QR'lı formların iki okuyucu tarafından da sorunsuz okunduğunu denetler.
+- **Hata durumları:** anahtar girilmemiş ve QR yoksa ya da QR'daki sınav kayıtlı değilse kâğıt puanlanmaz ve neden söylenir. Kâğıdın QR kodu seçili sınavdan farklı bir sınava aitse uyarı verilir.
+- Form yazıları için sınav adı ASCII'ye çevrilir (OpenCV yazı tipi Türkçe karakter çizemez: "Çağrı" → "Cagri").
+
+### 16.5 Telefonda internetsiz okuma (Pyodide) ve statik kopya
+
+**Amaç:** sınıfta bilgisayar ya da Wi-Fi olmadan, yalnızca telefonla okuma.
+
+**Yaklaşım:** okuyucu JavaScript'e yeniden yazılmadı. Projenin Python kodu (`omr/` paketi ve Elif'in okuyucusu) telefonda **Pyodide** (WebAssembly üzerinde CPython) ile çalıştırılır. Böylece telefon ve bilgisayar aynı kodu kullanır, iki ayrı sürümün sonuçlarının ayrışma riski olmaz.
+
+- `webapp/static/offline-worker.js`: arayüzü dondurmamak için bir Web Worker içinde Pyodide'ı, NumPy ve OpenCV paketlerini yükler, sunucunun `/offline/omr.zip` adresinden verdiği kod paketini sanal dosya sistemine açar.
+- `omr/offline.py`: worker'ın çağırdığı giriş noktası. `grade_image` görüntüyü çözer, QR kodu okur, anahtar girilmemişse sınavı telefonda kayıtlı sınavlar arasında arar ve sunucudaki `process_page` fonksiyonunu `otomatik` modda çağırır; sonucu JSON olarak döndürür. `qr_form_png` telefonda tanımlanan sınav için QR'lı boş formu üretir.
+- İlk açılışta yaklaşık 25 MB (Pyodide, NumPy, OpenCV) indirilir. Bu dosyalar jsDelivr CDN'den gelir; service worker bunları ayrı bir önbellekte saklar, sonraki açılışlarda internet gerekmez. PyMuPDF WebAssembly'de bulunmadığı için PDF sayfaları telefonda pdf.js ile görüntüye çevrilip Python'a görüntü olarak verilir.
+- İnternetsiz modda Excel raporu ve anahtar formunu fotoğraftan okuma yoktur; CSV ve paylaşım vardır.
+
+**Statik kopya:** `python main.py build-mobile --out site` (`webapp/static_build.py`) telefon ekranını sunucusuz bir klasör olarak üretir: `index.html`, statik dosyalar, kod paketi (`omr.zip`), üç boş form PDF'i ve GitHub Pages için `.nojekyll`. Adresler göreli yazıldığı için site bir alt klasörde de çalışır. Klasör bir https adresinde yayınlandığında ilk açılıştan sonra uygulama bilgisayar ve internet olmadan çalışır; QR'lı sınavlar telefonda saklanır.
+
+### 16.6 Testler
+
+| Dosya | Test | Kapsam |
+|---|---|---|
+| `test_elif_integration.py` | 8 | Gerçek fotoğrafların otomatik algılamayla okunması, ana `omr` paketinin gölgelenmemesi, yanlış form tipinin reddi, Elif'in JSON anahtar biçimi, web akışı, form için fazla uzun anahtarın reddi, Elif'in kendi 44 testinin ayrı süreçte çalıştırılması |
+| `test_demo_auto.py` | 22 | Otomatik modda 40/20/30 soruluk formların kabulü; form olmayan görsellerin açık mesajla reddi; köşe kareli tuzak sayfaların reddi; şablon skorunun gerçek ve tuzak sayfaları ayırması; boş form PDF'lerinin geri okunması; çok sayfalı PDF ile `/api/grade`; `/api/validate` |
+| `test_mobile_features.py` | 20 | QR içeriğinin gidiş-dönüşü ve **anahtarın QR'da bulunmaması**; QR'lı formların iki okuyucuyla okunması; simüle telefon fotoğrafından QR çözme; sınav kayıtları; anahtarın QR'dan gelmesi; anahtarsız/QR'sız ve bilinmeyen QR durumları; toplu modda aynı sınıf listesine ekleme; başka sınavın QR'ı uyarısı; internetsiz okuma sonucunun sunucu hattıyla aynı olması; kod paketinin kendi kendine yeterli olması; statik kopya üretimi; JavaScript sözdizimi |
+
+Toplam 116 testin hepsi geçiyor (13 Aralık 2026).
+
+Dürüst not: "internetsiz okuma sonucu sunucuyla aynı" testi `omr/offline.py`'yi normal Python'da (CPython) çalıştırıp sunucu hattıyla karşılaştırır; tarayıcıdaki Pyodide ortamı otomatik testle denenmez. Telefon ekranı, sesli sonuç, paylaşma ve internetsiz modun gerçek telefonlarda elle denenmesi gerekir.
+
+### 16.7 Ek sınırlar
+
+- İnternetsiz mod ilk açılışta internet ister (~25 MB, CDN'den); v2.0'daki "hiçbir CDN kullanılmaz" ilkesi bu mod için geçerli değildir. Normal web arayüzü ve sunuculu telefon ekranı CDN kullanmaz.
+- 20/30 soruluk formlarda öğrenci numarası alanı yoktur; numara web arayüzündeki kâğıt sayfasından elle girilir.
+- `TEMPLATE_MIN` eşiği aynı gerçek fotoğraflara bakılarak seçilmiştir.
+- QR'lı sınav kayıtları bilgisayarda tek bir JSON dosyasında ve telefonun tarayıcısında tutulur; kullanıcı hesabı ve eşitleme yoktur.
+- Telefonda dosya paylaşımı https ister; http'de yalnızca bağlantı ve indirme seçenekleri çalışır.

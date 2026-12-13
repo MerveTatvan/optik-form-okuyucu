@@ -232,7 +232,7 @@ Ayrıntılı rapor: `docs/TEKNIK_RAPOR.md` (529 satır, rapora doğrudan kaynak 
 
 ## 15. Açık işler
 - [x] `pytest` tam çalıştı (116/116); README güncellendi, TEKNIK_RAPOR'a güncel sayı notu eklendi.
-- [ ] TEKNIK_RAPOR.md'ye v2.0 sonrası (Elif entegrasyonu, otomatik tanıma, telefon, QR, Pyodide) bir bölüm ekle ya da raporda ayrıca anlat.
+- [x] TEKNIK_RAPOR.md'ye Bölüm 16 eklendi: Elif entegrasyonu, otomatik tanıma, telefon ekranı, QR'lı formlar, Pyodide ve statik kopya, testler, ek sınırlar (13 Aralık).
 - [ ] Elif ile: YOLO cümlesi, "web sitesi yok" bilgisi, depo adı, `run_exam.py` tkinter değişikliği, `template_score`.
 - [ ] Telefon ekranı + QR'lı form + internetsiz modu gerçek telefonla dene; ekran görüntüleri al.
 - [ ] İsteğe bağlı: 40 soruluk formu birkaç gerçek telefon fotoğrafıyla dene (şu an yalnızca sentetik); sonuçları sınır olarak ya da ek bulgu olarak yaz.
