@@ -14,12 +14,12 @@ Depodaki yeri: `docs/PROJE_NOTLARI_MERVE.md` (README'nin sonundan bağlantı var
 - `main` dalında iki sistem birlikte duruyor:
   1. **Merve'nin ana sistemi** (`omr/` paketi, `main.py`, `webapp/`): 40 soruluk öğrenci numaralı form, web arayüzü, telefon ekranı, PDF/ZIP girişi, form doğrulama, madde analizi.
   2. **Elif'in sistemi** (`elif-calisma/`): 20/30 soruluk form, 56 gerçek telefon fotoğrafı, F1 1,000. Merve bunu `omr/elif_form.py` köprüsüyle ana sisteme bağladı; web ve telefon ekranı iki formu da okuyor.
-- Test sayısı: `pytest` **116 test** topluyor (13 Aralık'ta sayıldı). Bunların 86'sı (test_pipeline, test_features, test_mobile_features) temiz bir ortamda çalıştırıldı ve **86/86 geçti**. Kalan 30 test (test_elif_integration, test_demo_auto) gerçek fotoğrafları okuduğu için yavaş; bu kontrolde süre aşımı nedeniyle bitirilemedi, Merve'nin bilgisayarında `pytest` ile doğrulanmalı.
-- README'de "71 testin 71'i geçer", docs/TEKNIK_RAPOR.md'de "63 test" yazıyor. İkisi de **eski**: güncellenmeli (bkz. bölüm 12).
+- Test sayısı: **116 testin 116'sı geçiyor** (13 Aralık 2026, Merve'nin bilgisayarında `pytest`, 97 sn). 5 uyarı PyMuPDF kütüphanesinin DeprecationWarning'i, testleri etkilemiyor.
+- README test sayıları 116'ya güncellendi; docs/TEKNIK_RAPOR.md'deki "63 test" v2.0 (23 Kasım) için doğru olduğundan korundu, yanına güncel sayıyı gösteren not eklendi.
 - Açık PR yok: PR #2 (Elif'in eski çalışması) ve PR #3 (sınıf demosu + telefon) birleştirildi.
 
 ### Rapordan önce yapılacaklar
-1. `pytest` tam çalıştır, gerçek sayıyı README ve TEKNIK_RAPOR'a yaz.
+1. [TAMAMLANDI 13 Aralık] `pytest` tam çalıştı: 116/116; README ve TEKNIK_RAPOR güncellendi.
 2. Elif ile tutarsızlıkları gider (bölüm 12): özellikle **YOLO** cümlesi ve **"web sitesi yok"** bilgisi.
 3. Telefon ekranını ve QR'lı formu en az bir kez gerçek telefonla dene, ekran görüntüsü al (sunum için).
 4. [TAMAMLANDI] Bu not `docs/PROJE_NOTLARI_MERVE.md` olarak depoya kondu, README'den bağlantı verildi.
@@ -155,14 +155,14 @@ Ayrıntılı rapor: `docs/TEKNIK_RAPOR.md` (529 satır, rapora doğrudan kaynak 
 
 ## 8. Test ve doğrulama
 
-| Dosya | Test fonksiyonu | Kapsam |
+| Dosya | Test (pytest sayımı) | Kapsam |
 |---|---|---|
-| `tests/test_pipeline.py` | 7 (parametreyle 30 durum) | v1.0: 6 öğrenci x 4 yön, soluk kalem, puanlama, iptal, geçersiz anahtar, boş görüntü, uçtan uca |
-| `tests/test_features.py` | 26 | v2.0: form olmayan 5 tür, PDF/ZIP/TIFF, anahtar biçimleri, anahtar formu, şüpheli işaret, mükerrer no, istatistik/Excel, web uçtan uca + elle düzeltme, dizin geçişi; /mobil |
-| `tests/test_elif_integration.py` | 7 | Elif'in okuyucusu ana sistemde + onun 44 testi |
-| `tests/test_demo_auto.py` | 10 | 40/20/30 otomatik tanıma, tuzak sayfa reddi, PDF'ler |
-| `tests/test_mobile_features.py` | 15 | sesli/toplu/QR/internetsiz/statik kopya arka uç akışları |
-| **Toplam** | **116 test toplanıyor** | 13 Aralık: 86'sı burada çalıştırıldı, 86/86 geçti; kalan 30 yavaş, Merve'nin bilgisayarında doğrulanmalı |
+| `tests/test_pipeline.py` | 30 | v1.0: 6 öğrenci x 4 yön, soluk kalem, puanlama, iptal, geçersiz anahtar, boş görüntü, uçtan uca |
+| `tests/test_features.py` | 36 | v2.0: form olmayan 5 tür, PDF/ZIP/TIFF, anahtar biçimleri, anahtar formu, şüpheli işaret, mükerrer no, istatistik/Excel, web uçtan uca + elle düzeltme, dizin geçişi; /mobil |
+| `tests/test_elif_integration.py` | 8 | Elif'in okuyucusu ana sistemde + onun 44 testi |
+| `tests/test_demo_auto.py` | 22 | 40/20/30 otomatik tanıma, tuzak sayfa reddi, PDF'ler |
+| `tests/test_mobile_features.py` | 20 | sesli/toplu/QR/internetsiz/statik kopya arka uç akışları |
+| **Toplam** | **116** | 13 Aralık 2026: 116/116 geçti (Merve'nin bilgisayarı, 97 sn) |
 
 - Değerlendirme birimi: Merve'nin tarafında doğruluk **sentetik** veriyle ölçüldü (gerçek cevap bilinen sahte fotoğraflar). Gerçek fotoğraflar ve ML metrikleri (karışıklık matrisi, P/R/F1, CV, SVM/RF) Elif'in çalışmasından geliyor (56 foto, F1 1,000). Raporda bu ayrım açık yazılmalı.
 
@@ -207,7 +207,7 @@ Ayrıntılı rapor: `docs/TEKNIK_RAPOR.md` (529 satır, rapora doğrudan kaynak 
 | `main` dalı | 4 commit, uç `30d15d2` (13 Ekim) | Uç `5db1ef1` (11 Aralık); v1.0/v2.0 ve tüm entegrasyon `main`'de | Elif'in Görev 11 bilgisi eski yerel `main`'e dayanıyor |
 | Web sitesi | "main'de web sitesi/arayüz YOK" | Flask web arayüzü (23 Kasım) + telefon ekranı/PWA (11 Aralık) var | Raporda web arayüzü Merve'nin katkısı olarak yazılmalı |
 | YOLO | "Roboflow + YOLO kullanılmadı" | Şık tespiti için YOLO yok (doğru); ama form olmayan görselin içeriğini söyleyen **isteğe bağlı** YOLO ONNX kancası var, model dosyası yok, uçtan uca denenmedi | Ortak cümle aşağıda |
-| Test sayısı | 44 (Elif) | 116 toplanıyor (Elif'in 44'ü ayrı süreçte bunun içinden çalışıyor) | README/TEKNIK_RAPOR güncellensin |
+| Test sayısı | 44 (Elif) | 116/116 geçiyor (Elif'in 44'ü ayrı süreçte bunun içinden çalışıyor) | README/TEKNIK_RAPOR güncellendi (13 Aralık) |
 | Sessiz yanlış dörtgen | Doğrulama kontrolü yok, gelecek çalışma | Ana sistem üzerinden `template_score` ile kısmen eklendi | Ortak anlatılabilir |
 | `elif-calisma/src/run_exam.py` | Değişmedi | tkinter içe aktarması geciktirildi | Elif'e haber ver |
 
@@ -231,7 +231,7 @@ Ayrıntılı rapor: `docs/TEKNIK_RAPOR.md` (529 satır, rapora doğrudan kaynak 
 - Komutlar: `generate-form`, `grade`, `validate`, `demo`, `web`, `build-mobile`.
 
 ## 15. Açık işler
-- [ ] `pytest` tam çalıştır; README (71) ve TEKNIK_RAPOR (63) test sayılarını güncelle.
+- [x] `pytest` tam çalıştı (116/116); README güncellendi, TEKNIK_RAPOR'a güncel sayı notu eklendi.
 - [ ] TEKNIK_RAPOR.md'ye v2.0 sonrası (Elif entegrasyonu, otomatik tanıma, telefon, QR, Pyodide) bir bölüm ekle ya da raporda ayrıca anlat.
 - [ ] Elif ile: YOLO cümlesi, "web sitesi yok" bilgisi, depo adı, `run_exam.py` tkinter değişikliği, `template_score`.
 - [ ] Telefon ekranı + QR'lı form + internetsiz modu gerçek telefonla dene; ekran görüntüleri al.

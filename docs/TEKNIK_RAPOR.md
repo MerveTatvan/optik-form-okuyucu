@@ -449,6 +449,8 @@ Her puanlama işi `web_data/<32 hex id>/` altında saklanır: `job.json` (anahta
 pytest          # 63 passed
 ```
 
+> Not: Bu bölüm 23 Kasım 2026'daki v2.0 sürümünü anlatır. Sonradan eklenen Elif entegrasyonu, otomatik form tanıma ve telefon ekranı testleriyle güncel sayı **116 testtir, hepsi geçiyor** (13 Aralık 2026); dosya dosya dağılım README'nin "Test ve doğrulama" bölümünde.
+
 | Dosya | Test | Kapsam |
 |---|---|---|
 | `test_pipeline.py` | 30 (orijinal, değiştirilmedi) | 24 yön/öğrenci kombinasyonu, soluk kalem + düşük çözünürlük, puanlama matematiği, iptal soru, geçersiz anahtar, boş görüntü, uçtan uca |

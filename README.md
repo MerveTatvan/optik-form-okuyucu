@@ -470,7 +470,7 @@ Burada önemli nokta: **gerçek cevaplar bizde bilindiği için** programın oku
 pytest
 ```
 
-**71 testin 71'i geçer.** Orijinal 30 test `tests/test_pipeline.py`, yeni özelliklerin 33 testi `tests/test_features.py`, Elif'in form okuyucusunun ana sisteme bağlanmasının 8 testi `tests/test_elif_integration.py` içindedir. Sonuncusu Elif'in kendi 44 testini (`elif-calisma/tests/`) de ayrı bir süreçte çalıştırır, yani `pytest` her iki sistemi birlikte denetler. Yeni özellik testleri form olmayan 5 farklı görsel türünü, PDF/ZIP/çok sayfalı TIFF girişini, anahtar formu okumayı, şüpheli işareti, istatistikleri, Excel'i ve web arayüzünün uçtan uca akışını kapsar. Orijinal testler:
+**116 testin 116'sı geçer** (13 Aralık 2026). Orijinal 30 test `tests/test_pipeline.py`, v2.0 özelliklerinin 36 testi `tests/test_features.py`, otomatik form tanıma ve boş form PDF'lerinin 22 testi `tests/test_demo_auto.py`, telefon ekranı özelliklerinin (toplu mod, QR'lı form, internetsiz okuma, statik kopya) 20 testi `tests/test_mobile_features.py`, Elif'in form okuyucusunun ana sisteme bağlanmasının 8 testi `tests/test_elif_integration.py` içindedir. Sonuncusu Elif'in kendi 44 testini (`elif-calisma/tests/`) de ayrı bir süreçte çalıştırır, yani `pytest` her iki sistemi birlikte denetler. Yeni özellik testleri form olmayan 5 farklı görsel türünü, PDF/ZIP/çok sayfalı TIFF girişini, anahtar formu okumayı, şüpheli işareti, istatistikleri, Excel'i ve web arayüzünün uçtan uca akışını kapsar. Orijinal testler:
 
 | Test | Ne yapar | Adet |
 |---|---|---|
@@ -572,7 +572,9 @@ optik-form-okuyucu/
 ├── webapp/                  # (yeni) Flask web arayüzü: __init__.py, jobs.py, templates/, static/
 ├── models/                  # (yeni) İsteğe bağlı yolov8n.onnx (depoya eklenmez)
 ├── tests/test_pipeline.py   # 30 orijinal test
-├── tests/test_features.py   # 33 yeni test
+├── tests/test_features.py   # 36 test (v2.0)
+├── tests/test_demo_auto.py  # 22 test (otomatik form tanıma, boş form PDF'leri)
+├── tests/test_mobile_features.py  # 20 test (telefon ekranı, QR, internetsiz okuma)
 ├── tests/test_elif_integration.py  # Elif'in okuyucusu + onun 44 testi
 ├── elif-calisma/            # Elif Uyanık'ın çalışması: src/, tests/, scripts/, 56 gerçek fotoğraf, results/, docs/
 ├── Dockerfile               # (yeni) Web arayüzü için kapsayıcı
